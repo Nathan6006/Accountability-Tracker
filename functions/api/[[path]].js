@@ -33,7 +33,8 @@
  *
  * Friends are mutual: a request sits in the other person's `incoming` until
  * they accept. You can read a friend's scored hours, never write them; plans
- * (schedule blocks, task lists) stay private to their owner.
+ * (schedule blocks, task lists) stay private to their owner. `GET export`
+ * hands back one person's whole record for download, under the same rules.
  *
  * Sessions are an HMAC-signed cookie (SESSION_SECRET, set with
  * `wrangler pages secret put SESSION_SECRET`); it never lives in this repo.
@@ -527,6 +528,42 @@ async function readLedger(request, env, me) {
   return json({ me: publicMe(me, mine, prefs), friend, entries, tasks });
 }
 
+/* Everything stored for one person, for download: you (?who= left out or
+   your own name), or a mutual friend, with only what they already share
+   with you (scored hours, labels and notes; no plans or task list). One
+   person per request keeps each well inside the Workers subrequest limit;
+   the page asks for each friend in turn to export everyone. */
+async function exportPerson(request, env, me) {
+  const name = (new URL(request.url).searchParams.get("who") || me.username).toLowerCase();
+  const own = name === me.username;
+  let user = me;
+  if (!own) {
+    const mine = await getSocial(env, me.username);
+    if (!mine.friends.includes(name)) return json({ error: "not_friends" }, 403);
+    const [them, theirs] = await Promise.all([getUser(env, name), getSocial(env, name)]);
+    if (!them || !theirs.friends.includes(me.username)) return json({ error: "not_friends" }, 403);
+    user = them;
+  }
+  const entries = {};
+  const tasks = {};
+  const [, social, prefs] = await Promise.all([
+    readPerson(env, user, entries, tasks, own),
+    own ? getSocial(env, name) : null,
+    getPrefs(env, name),
+  ]);
+  const days = Object.values(entries)
+    .sort((a, b) => (a.date < b.date ? -1 : 1))
+    .map(({ person, ...day }) => (own ? day : { date: day.date, step: day.step, hours: day.hours, areas: day.areas, segs: day.segs, notes: day.notes }));
+  return json({
+    person: name,
+    own,
+    exportedAt: new Date().toISOString(),
+    day: prefs.day,
+    ...(own ? { createdAt: user.createdAt, friends: social.friends, list: tasks[name] || null } : {}),
+    days,
+  });
+}
+
 async function writeLedger(request, env, me) {
   const body = await readBody(request);
   if (!body) return json({ error: "bad_json" }, 400);
@@ -618,5 +655,6 @@ export async function onRequest({ request, env, params }) {
   if (route === "friends" && method === "POST") return friends(request, env, me);
   if (route === "ledger" && method === "GET") return readLedger(request, env, me);
   if (route === "ledger" && method === "POST") return writeLedger(request, env, me);
+  if (route === "export" && method === "GET") return exportPerson(request, env, me);
   return json({ error: "not_found" }, 404);
 }

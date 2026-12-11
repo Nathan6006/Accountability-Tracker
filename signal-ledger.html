@@ -1408,8 +1408,117 @@ function settingsView(){
   head.appendChild(el("h2",null,"Settings"));
   f.appendChild(head);
   f.appendChild(dayCard());
+  f.appendChild(exportCard());
   f.appendChild(accountCard());
   return f;
+}
+
+/* Download your data, a friend's, or everyone's, as JSON (all of it) or CSV
+   (one row per scored block). A friend's export has only what they share
+   with you anyway: scored hours, labels and notes, never their plans. */
+var exportPick={who:"",fmt:"csv"},exportMsg=null,exporting=false;
+function exportCard(){
+  var c=el("div","card");
+  c.appendChild(el("h3",null,"Export data"));
+  c.appendChild(el("div","note","Download scored hours to keep or open in a spreadsheet. Yours include your plans and task list; a friend's only what they already share with you."));
+  var friends=account.friends||[];
+  if(exportPick.who&&exportPick.who!=="*"&&friends.indexOf(exportPick.who)<0)exportPick.who="";
+  var row=el("div","dayrange");
+  function pick(label,opts,val,set){
+    var w=el("label","daypick");
+    w.appendChild(el("span",null,label));
+    var s=document.createElement("select");
+    opts.forEach(function(o){var op=document.createElement("option");op.value=o[0];op.textContent=o[1];if(o[0]===val)op.selected=true;s.appendChild(op);});
+    s.onchange=function(){set(s.value);};
+    w.appendChild(s);
+    return w;
+  }
+  var whoOpts=[["","You"]].concat(friends.map(function(f){return[f,f];}));
+  if(friends.length)whoOpts.push(["*","Everyone"]);
+  row.appendChild(pick("Whose",whoOpts,exportPick.who,function(v){exportPick.who=v;}));
+  row.appendChild(pick("Format",[["csv","CSV"],["json","JSON"]],exportPick.fmt,function(v){exportPick.fmt=v;}));
+  var go=el("button","ghost",exporting?"Exporting…":"Download");go.disabled=exporting;
+  go.onclick=runExport;
+  row.appendChild(go);
+  c.appendChild(row);
+  var msg=el("div",exportMsg&&exportMsg.ok?"form-ok":"form-err",exportMsg?exportMsg.t:"");msg.setAttribute("role","status");
+  c.appendChild(msg);
+  return c;
+}
+
+function runExport(){
+  var who=exportPick.who,fmt=exportPick.fmt;
+  var names=who==="*"?[state.me].concat(account.friends||[]):[who||state.me];
+  var got=[],skipped=[];
+  function say(t,ok){exportMsg={t:t,ok:ok};softRender();}
+  function done(){exporting=false;softRender();}
+  exporting=true;exportMsg=null;render();
+  /* Send your own unsaved edits first, so they're in the file. */
+  var first=names.indexOf(state.me)>=0?flush():Promise.resolve(true);
+  first.then(function(clean){
+    var i=0;
+    function next(){
+      if(i>=names.length)return Promise.resolve();
+      var n=names[i++];
+      if(names.length>1)say("Exporting "+i+" of "+names.length+"…",true);
+      return api("GET","export"+(n===state.me?"":"?who="+encodeURIComponent(n))).then(function(res){got.push(res);},function(e){
+        if(e==="unauthorized"||e==="offline")return Promise.reject(e);
+        skipped.push(n);
+      }).then(next);
+    }
+    return next().then(function(){
+      if(!got.length){say("Couldn't export that. Try again in a bit.");return;}
+      var stamp=iso(new Date());
+      var base="signal-noise-"+(who==="*"?"everyone":got[0].person)+"-"+stamp;
+      if(fmt==="json")saveFile(base+".json","application/json",JSON.stringify(got.length===1&&who!=="*"?got[0]:{exportedAt:new Date().toISOString(),by:state.me,people:got},null,2));
+      else saveFile(base+".csv","text/csv",exportCsv(got));
+      var notes=[];
+      if(!clean&&names.indexOf(state.me)>=0)notes.push("some of your latest edits hadn't saved yet and aren't in it");
+      if(skipped.length)notes.push("left out "+skipped.join(", ")+" (no longer friends?)");
+      say("Downloaded"+(notes.length?", but "+notes.join("; "):"")+".",!notes.length);
+    });
+  }).then(done,function(e){
+    done();
+    if(e==="unauthorized"){signedOut();return;}
+    say(e==="offline"?"You're offline. Reconnect to export.":"Couldn't export that ("+e+").");
+  });
+}
+
+/* One row per block: a run of 5-minute slots with the same mark, label and
+   block id. Times are clock times on the calendar date they happened. */
+function exportCsv(people){
+  var rows=[["person","date","start","end","minutes","score","label","note"]];
+  function hm(i){return String(Math.floor(i/PER_HOUR)).padStart(2,"0")+":"+String((i%PER_HOUR)*STEP).padStart(2,"0");}
+  people.forEach(function(p){
+    p.days.forEach(function(d){
+      var e={step:d.step,hours:d.hours,areas:d.areas,segs:d.segs,notes:d.notes};
+      normEntry(e);
+      var run=null;
+      function close(){if(run){rows.push([p.person,d.date,hm(run.from),hm(run.to),String((run.to-run.from)*STEP),STATE_LABEL[run.v],run.a,run.g?e.notes[run.g]||"":""]);run=null;}}
+      for(var i=0;i<24*PER_HOUR;i++){
+        var k=Math.floor(i/PER_HOUR)+":"+MINS[i%PER_HOUR];
+        var v=e.hours[k],a=e.areas[k]||"",g=e.segs[k]||"";
+        if(run&&(v!==run.v||a!==run.a||g!==run.g))close();
+        if(!v)continue;
+        if(!run)run={from:i,v:v,a:a,g:g};
+        run.to=i+1;
+      }
+      close();
+    });
+  });
+  return rows.map(function(r){return r.map(csvCell).join(",");}).join("\r\n")+"\r\n";
+}
+/* Quote as needed, and keep spreadsheets from reading a cell as a formula. */
+function csvCell(v){
+  v=String(v);
+  if(/^[=+\-@\t\r]/.test(v))v="'"+v;
+  return /[",\r\n]/.test(v)?'"'+v.replace(/"/g,'""')+'"':v;
+}
+function saveFile(name,type,text){
+  var url=URL.createObjectURL(new Blob([text],{type:type+";charset=utf-8"}));
+  var a=document.createElement("a");a.href=url;a.download=name;
+  document.body.appendChild(a);a.click();a.remove();
+  setTimeout(function(){URL.revokeObjectURL(url);},1000);
 }
 
 /* When your day starts and ends. Only regroups the hours on screen: what's
