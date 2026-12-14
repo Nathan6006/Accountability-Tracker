@@ -1,6 +1,6 @@
 <title>Signal to Noise</title>
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,600;12..96,800&family=JetBrains+Mono:wght@400;500;700&family=Public+Sans:wght@400;500;600&display=swap">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Instrument+Sans:wght@500;600;700&family=JetBrains+Mono:wght@400;500;700&family=Public+Sans:wght@400;500;600&display=swap">
 <style>
 *{box-sizing:border-box}
 :root{
@@ -11,7 +11,7 @@
   --sig-soft:#e4f0ec;--noi-soft:#f9e8e3;--na-soft:#eceeeb;
   --shadow:0 1px 2px rgba(20,24,22,.05),0 10px 26px -16px rgba(20,24,22,.32);
   color-scheme:light;
-  --f-disp:"Bricolage Grotesque",ui-sans-serif,system-ui,sans-serif;
+  --f-disp:"Instrument Sans",ui-sans-serif,system-ui,sans-serif;
   --f-body:"Public Sans",ui-sans-serif,system-ui,-apple-system,sans-serif;
   --f-mono:"JetBrains Mono",ui-monospace,SFMono-Regular,Menlo,monospace;
 }
@@ -35,7 +35,7 @@
 }
 html,body{height:100%}
 body{margin:0;background:var(--bg);color:var(--ink);font-family:var(--f-body);font-size:15px;line-height:1.5;-webkit-font-smoothing:antialiased}
-.wrap{width:100%;max-width:1160px;margin:0 auto;padding-inline:18px}
+.wrap{width:100%;max-width:1160px;margin:0 auto;padding-inline:clamp(18px,3.4vw,44px)}
 h1,h2,h3{font-family:var(--f-disp);margin:0;text-wrap:balance;letter-spacing:-.01em}
 button{font:inherit;color:inherit}
 :focus-visible{outline:2px solid var(--ink);outline-offset:2px;border-radius:4px}
@@ -45,7 +45,6 @@ button{font:inherit;color:inherit}
 .bar{display:flex;align-items:center;justify-content:space-between;gap:14px;flex-wrap:wrap;padding-block:11px}
 .brand{display:flex;align-items:baseline;gap:10px;min-width:0}
 .brand h1{font-size:19px;font-weight:800}
-.brand .tag{font-family:var(--f-mono);font-size:10.5px;letter-spacing:.09em;text-transform:uppercase;color:var(--ink-3)}
 .who{display:flex;align-items:center;gap:8px;font-size:12.5px;color:var(--ink-3)}
 .pill{display:inline-flex;align-items:center;gap:6px;border:1px solid var(--line-2);background:var(--panel);border-radius:999px;padding:4px 11px;font-size:12.5px;cursor:pointer}
 .pill[aria-pressed="true"]{border-color:transparent;background:var(--ink);color:var(--bg)}
@@ -344,6 +343,52 @@ th{color:var(--ink-3);font-weight:500;font-size:10.5px;letter-spacing:.07em;text
 .sparkbox{margin-top:4px}
 .sparkbox svg{display:block;width:100%;height:26px;overflow:visible}
 
+/* ---- landing (signed out) ---- */
+.lp{display:grid;grid-template-columns:minmax(0,400px) minmax(0,1fr);gap:clamp(40px,6vw,80px);align-items:center;padding-block:44px 32px}
+@media (min-width:901px){
+  main:has(.lp-page){padding-block:0}
+  .lp-page{display:flex;align-items:center;min-height:calc(100svh - 50px)}
+  .lp{width:100%;padding-block:40px}
+}
+.lp-say{max-width:400px}
+.lp h2{font-size:26px;line-height:1.32;font-weight:600;letter-spacing:-.02em;margin:0 0 26px}
+.lp h2 span{display:block}
+.lp h2 em{font-style:normal;color:var(--ink-3);font-weight:500}
+.lp-card{background:var(--panel);border:1px solid var(--line);border-radius:16px;box-shadow:var(--shadow);overflow:hidden}
+.lp-tabs{display:flex;border-bottom:1px solid var(--line);background:var(--panel-2)}
+.lp-tab{flex:1;background:none;border:0;border-bottom:2px solid transparent;padding:13px 12px 11px;font-size:14px;color:var(--ink-3);cursor:pointer;transition:color .15s,border-color .15s}
+.lp-tab:hover{color:var(--ink-2)}
+.lp-tab[aria-selected="true"]{color:var(--ink);border-bottom-color:var(--ink);font-weight:600;background:var(--panel)}
+.lp-form{padding:20px}
+
+/* preview: the real day column, two people, hour ruler and painted blocks */
+.lp-show{--ph:21px;background:var(--panel);border:1px solid var(--line);border-radius:16px;box-shadow:var(--shadow);overflow:hidden}
+.lp-show-head{display:flex;align-items:baseline;justify-content:space-between;gap:12px;padding:12px 16px;border-bottom:1px solid var(--line);background:var(--panel-2)}
+.lp-show-head .lp-date{font-family:var(--f-mono);font-size:11px;color:var(--ink-3)}
+.lp-show-head .lp-live{font-family:var(--f-disp);font-weight:700;font-size:14px}
+.lp-two{display:grid;grid-template-columns:30px 1fr 1fr;gap:0 12px;padding:14px 16px 16px}
+.lp-head{display:flex;align-items:baseline;gap:7px;min-width:0;padding-bottom:8px}
+.lp-head .lp-who{font-family:var(--f-disp);font-weight:700;font-size:13.5px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.lp-head .lp-pct{margin-left:auto;font-family:var(--f-disp);font-weight:800;font-size:15px;font-variant-numeric:tabular-nums;letter-spacing:-.02em}
+.lp-hrs{grid-column:1;position:relative}
+.lp-hrs span{position:absolute;right:6px;transform:translateY(-50%);font-family:var(--f-mono);font-size:9.5px;color:var(--ink-3);letter-spacing:-.03em}
+.lp-col{position:relative;height:calc(17 * var(--ph));border-left:1px solid var(--line);border-bottom:1px solid var(--line);background:repeating-linear-gradient(to bottom,var(--line) 0 1px,transparent 1px var(--ph))}
+.lp-ev{position:absolute;left:3px;right:2px;border-radius:5px;border-left:3px solid;padding:0 6px;font-size:10px;line-height:1.25;overflow:hidden;display:flex;align-items:center}
+.lp-ev.s{background:color-mix(in srgb,var(--signal) 20%,var(--panel));border-color:var(--signal);color:color-mix(in srgb,var(--signal) 75%,var(--ink))}
+.lp-ev.n{background:color-mix(in srgb,var(--noise) 20%,var(--panel));border-color:var(--noise);color:color-mix(in srgb,var(--noise) 75%,var(--ink))}
+.lp-ev b{font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.lp-mins{font-family:var(--f-mono);font-size:10px;color:var(--ink-3);padding-top:7px;font-variant-numeric:tabular-nums}
+.lp-legend{display:flex;gap:14px;align-items:center;padding:0 16px 14px;font-size:11.5px;color:var(--ink-3)}
+.lp-legend .key{gap:5px}
+.lp-legend .swatch{width:10px;height:10px;border-radius:3px}
+
+@media (max-width:900px){
+  .lp{grid-template-columns:1fr;gap:28px;padding-block:24px 20px}
+  .lp-say{order:1;max-width:none}
+  .lp-show{order:2}
+  .lp h2{font-size:23px}
+}
+
 /* ---- identity gate ---- */
 .gate{max-width:420px;margin:64px auto;text-align:center;background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:26px 22px;box-shadow:var(--shadow)}
 .gate h2{font-size:20px;margin-bottom:6px}
@@ -429,7 +474,6 @@ th{color:var(--ink-3);font-weight:500;font-size:10.5px;letter-spacing:.07em;text
   <div class="wrap bar">
     <div class="brand">
       <h1>Signal to Noise</h1>
-      <span class="tag">plan &middot; score &middot; compare</span>
     </div>
     <div class="who" id="who"></div>
   </div>
@@ -1250,12 +1294,104 @@ function field(label,type,auto,id){
   w.appendChild(i);
   return w;
 }
+/* The signed-out page: one line on what it is, the form, and a preview of a
+   scored day. The three figures below are drawn from the real components. */
 function authView(){
-  var g=el("div","gate");
+  var wrap=el("div","lp-page");
+  var lp=el("div","lp");
+
+  var say=el("div","lp-say");
+  var h=el("h2");
+  [["Plan","your day"],["Score","it signal or noise"],["Compare","with a friend"]].forEach(function(l){
+    var line=el("span");
+    line.appendChild(document.createTextNode(l[0]+" "));
+    line.appendChild(el("em",null,l[1]));
+    h.appendChild(line);
+  });
+  say.appendChild(h);
+  say.appendChild(authCard());
+  lp.appendChild(say);
+  lp.appendChild(dayPreview());
+
+  wrap.appendChild(lp);
+  return wrap;
+}
+
+/* Two scored days drawn the way the app draws them. Minutes from 6am. */
+var LP_DAY=[
+  ["you",78,[[400,440,"s","gym"],[450,490,"n","scrolling"],[510,705,"s","deep work"],[720,760,"n","phone"],[780,930,"s","essay"],[945,990,"n","youtube"],[1020,1125,"s","problem sets"],[1170,1215,"n","scrolling"],[1230,1340,"s","reading"]],"10h 0m signal · 2h 50m noise"],
+  ["a friend",47,[[430,470,"n","scrolling"],[540,630,"s","lecture"],[645,720,"n","chat"],[795,900,"s","lab report"],[915,1005,"n","youtube"],[1080,1150,"s","revision"],[1200,1290,"n","games"]],"4h 25m signal · 4h 55m noise"]
+];
+function dayPreview(){
+  var box=el("div","lp-show");
+  var head=el("div","lp-show-head");
+  head.appendChild(el("span","lp-live","Tuesday, December 8"));
+  head.appendChild(el("span","lp-date","6am – 11pm"));
+  box.appendChild(head);
+
+  var g=el("div","lp-two"),PH=21,TOP=360;
+  g.appendChild(el("div"));
+  LP_DAY.forEach(function(d){
+    var h=el("div","lp-head");
+    var dot=el("span","dot");dot.style.background=d===LP_DAY[0]?"var(--me)":"var(--them)";
+    h.appendChild(dot);
+    h.appendChild(el("span","lp-who",d[0]));
+    var pct=el("span","lp-pct",d[1]+"%");
+    pct.style.color=d[1]>=60?"var(--signal)":"var(--ink-2)";
+    h.appendChild(pct);
+    g.appendChild(h);
+  });
+
+  var hrs=el("div","lp-hrs");
+  [6,9,12,15,18,21].forEach(function(h){
+    var sp=el("span",null,(h>12?h-12:h)+(h<12?"am":"pm"));
+    sp.style.top=((h*60-TOP)/60*PH)+"px";
+    hrs.appendChild(sp);
+  });
+  g.appendChild(hrs);
+  LP_DAY.forEach(function(d){
+    var col=el("div","lp-col");
+    d[2].forEach(function(b){
+      var e=el("div","lp-ev "+b[2]);
+      e.style.top=((b[0]-TOP)/60*PH)+"px";
+      e.style.height=((b[1]-b[0])/60*PH)+"px";
+      if(b[1]-b[0]>=40)e.appendChild(el("b",null,b[3]));
+      col.appendChild(e);
+    });
+    g.appendChild(col);
+  });
+
+  g.appendChild(el("div"));
+  LP_DAY.forEach(function(d){g.appendChild(el("div","lp-mins",d[3]));});
+  box.appendChild(g);
+
+  var leg=el("div","lp-legend");
+  [["signal","var(--signal)"],["noise","var(--noise)"]].forEach(function(k){
+    var w=el("span","key");
+    var sw=el("span","swatch");sw.style.background=k[1];sw.style.borderColor="transparent";
+    w.appendChild(sw);w.appendChild(document.createTextNode(k[0]));
+    leg.appendChild(w);
+  });
+  box.appendChild(leg);
+  return box;
+}
+
+
+
+
+function authCard(){
+  var g=el("div","lp-card");
   var reg=authMode==="register";
-  g.appendChild(el("h2",null,reg?"Create an account":"Sign in"));
-  g.appendChild(el("p",null,reg?"Pick a username your friends can find you by.":"Plan your day, score it as signal or noise, and compare with friends."));
-  var f=document.createElement("form");f.className="authform";f.noValidate=true;
+  var tabs=el("div","lp-tabs");tabs.setAttribute("role","tablist");
+  [["login","Sign in"],["register","Create account"]].forEach(function(t){
+    var b=el("button","lp-tab",t[1]);b.type="button";
+    b.setAttribute("role","tab");
+    b.setAttribute("aria-selected",String(authMode===t[0]));
+    b.onclick=function(){if(authMode===t[0])return;authMode=t[0];authError="";render();};
+    tabs.appendChild(b);
+  });
+  g.appendChild(tabs);
+  var f=document.createElement("form");f.className="authform lp-form";f.noValidate=true;
   f.appendChild(field("Username","text","username","au-user"));
   f.appendChild(field("Password","password",reg?"new-password":"current-password","au-pass"));
   if(reg)f.appendChild(field("Password again","password","new-password","au-pass2"));
@@ -1277,12 +1413,8 @@ function authView(){
     });
   };
   g.appendChild(f);
-  var sw=el("button","linkish",reg?"Have an account? Sign in":"New here? Create an account");
-  sw.type="button";
-  sw.onclick=function(){authMode=reg?"login":"register";authError="";render();};
-  g.appendChild(sw);
   /* Only if you haven't already started on the form (or a password manager has). */
-  setTimeout(function(){var i=document.getElementById("au-user");if(i&&!f.contains(document.activeElement))i.focus();},0);
+  setTimeout(function(){var i=document.getElementById("au-user");if(i&&!f.contains(document.activeElement))i.focus({preventScroll:true});},0);
   return g;
 }
 
