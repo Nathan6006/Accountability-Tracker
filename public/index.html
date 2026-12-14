@@ -393,6 +393,8 @@ th{color:var(--ink-3);font-weight:500;font-size:10.5px;letter-spacing:.07em;text
 .duemenu .vs-add{border-top:1px solid var(--line);border-radius:0 0 7px 7px;margin-top:4px;padding-top:9px;color:var(--ink-2)}
 .vsmenu.vsmenu-l{left:0;right:auto;font-family:var(--f-body);font-weight:400;font-size:13px}
 .fsw{display:flex;align-items:center;gap:2px;min-width:0;margin-left:-6px}
+.fsw.fsw-top{margin-left:0;gap:1px}
+.fsw-top .fsw-arr{width:24px;height:24px}
 .fsw .vs{min-width:0}
 .vs-btn.vs-inline{border-color:transparent;background:none;padding:3px 8px;font-family:var(--f-disp);font-size:15px;gap:8px;max-width:100%}
 .vs-btn.vs-inline:hover,.vs-btn.vs-inline[aria-expanded="true"]{border-color:var(--line-2);background:var(--panel)}
@@ -1125,7 +1127,9 @@ function renderWho(){
   var flag=el("span","saveflag",saveNote||"");flag.id="saveflag";
   w.appendChild(flag);
   var friends=account.friends||[];
-  if(friends.length){
+  if(friends.length>1){
+    w.appendChild(friendSwitcher("top"));
+  }else if(friends.length){
     w.appendChild(vsPicker(friends));
   }else{
     var b=el("button","pill","+ Add a friend");
@@ -1201,11 +1205,11 @@ function vsPicker(friends,inline){
 
 /* The friend's name in their pane header: ‹ name ▾ › — the name opens the
    same menu as the top bar, the arrows step to the previous/next friend. */
-var fswFocus=null; // {dir,until}: keep focus on an arrow across the re-renders a switch causes
-function friendSwitcher(){
-  var friends=account.friends||[];
-  var w=el("div","fsw");
-  if(friends.length<2){w.appendChild(vsPicker(friends,true));return w;}
+var fswFocus=null; // {dir,place,until}: keep focus on an arrow across the re-renders a switch causes
+function friendSwitcher(place){
+  var friends=account.friends||[],top=place==="top";
+  var w=el("div",top?"fsw fsw-top":"fsw");
+  if(friends.length<2){w.appendChild(vsPicker(friends,!top));return w;}
   function arrow(dir){
     var a=el("button","fsw-arr "+dir);
     a.dataset.dir=dir;
@@ -1213,16 +1217,16 @@ function friendSwitcher(){
     a.onclick=function(){
       var i=friends.indexOf(state.friend),n=friends.length;
       var to=friends[dir==="next"?(i+1)%n:(i<=0?n-1:i-1)];
-      if(document.activeElement===a)fswFocus={dir:dir,until:Date.now()+4000};
+      if(document.activeElement===a)fswFocus={dir:dir,place:place||"",until:Date.now()+4000};
       pickFriend(to);
     };
-    if(fswFocus&&fswFocus.dir===dir&&Date.now()<fswFocus.until)setTimeout(function(){if(a.isConnected)a.focus({preventScroll:true});},0);
+    if(fswFocus&&fswFocus.dir===dir&&fswFocus.place===(place||"")&&Date.now()<fswFocus.until)setTimeout(function(){if(a.isConnected)a.focus({preventScroll:true});},0);
     var i=friends.indexOf(state.friend),n=friends.length;
     a.title=friends[dir==="next"?(i+1)%n:(i<=0?n-1:i-1)];
     return a;
   }
   w.appendChild(arrow("prev"));
-  w.appendChild(vsPicker(friends,true));
+  w.appendChild(vsPicker(friends,!top));
   w.appendChild(arrow("next"));
   return w;
 }
