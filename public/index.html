@@ -375,10 +375,12 @@ th{color:var(--ink-3);font-weight:500;font-size:10.5px;letter-spacing:.07em;text
 .lp-tab{flex:1;background:none;border:0;border-bottom:2px solid transparent;padding:15px 12px 13px;font-size:14px;color:var(--ink-3);cursor:pointer;transition:color .15s,border-color .15s}
 .lp-tab:hover{color:var(--ink-2)}
 .lp-tab[aria-selected="true"]{color:var(--ink);border-bottom-color:var(--ink);font-weight:600;background:var(--panel)}
-.lp-form{padding:24px;gap:15px}
+.authform.lp-form{padding:32px 28px;gap:22px}
+.lp-form .field{gap:10px}
+.lp-form .form-err:empty{display:none}
 
-.lp-form .field input{padding:12px 13px}
-.lp-form .big-pill{padding:13px 20px}
+.lp-form .field input{padding:14px 14px}
+.lp-form .big-pill{padding:15px 20px;margin-top:10px}
 
 /* preview: the real day column, two people, hour ruler and painted blocks */
 .lp-show{--ph:21px;background:var(--panel);border:1px solid var(--line);border-radius:16px;box-shadow:var(--shadow);overflow:hidden}
