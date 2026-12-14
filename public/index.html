@@ -360,10 +360,15 @@ th{color:var(--ink-3);font-weight:500;font-size:10.5px;letter-spacing:.07em;text
 .lp{display:grid;grid-template-columns:minmax(0,400px) minmax(0,1fr);gap:clamp(40px,6vw,80px);align-items:start;padding-block:36px 48px}
 @media (min-width:901px){
   main:has(.lp-page){padding-block:0}
-  .lp{padding-block:36px 56px}
+  .lp-page{display:flex;min-height:calc(100svh - 50px)}
+  .lp{flex:1;align-items:stretch;padding-block:36px 40px}
+  .lp-say{align-self:start}
+  .lp-show{display:flex;flex-direction:column;min-height:440px}
+  .lp-show .lp-two{flex:1;min-height:0}
+  .lp-show .lp-col{height:100%}
 }
 .lp-say{max-width:400px}
-.lp h2{font-size:26px;line-height:1.32;font-weight:600;letter-spacing:-.02em;margin:-5px 0 26px}
+.lp h2{font-size:clamp(26px,2.3vw,32px);line-height:1.32;font-weight:600;letter-spacing:-.02em;margin:-5px 0 28px}
 .lp h2 span{display:block}
 .lp h2 em{font-style:normal;color:var(--ink-3);font-weight:500}
 .lp-card{background:var(--panel);border:1px solid var(--line);border-radius:16px;box-shadow:var(--shadow);overflow:hidden}
@@ -378,13 +383,13 @@ th{color:var(--ink-3);font-weight:500;font-size:10.5px;letter-spacing:.07em;text
 .lp-show-head{display:flex;align-items:baseline;justify-content:space-between;gap:12px;padding:12px 16px;border-bottom:1px solid var(--line);background:var(--panel-2)}
 .lp-show-head .lp-date{font-family:var(--f-mono);font-size:11px;color:var(--ink-3)}
 .lp-show-head .lp-live{font-family:var(--f-disp);font-weight:700;font-size:14px}
-.lp-two{display:grid;grid-template-columns:30px 1fr 1fr;gap:0 12px;padding:14px 16px 16px}
+.lp-two{display:grid;grid-template-columns:30px 1fr 1fr;grid-template-rows:auto 1fr auto;gap:0 12px;padding:14px 16px 16px}
 .lp-head{display:flex;align-items:baseline;gap:7px;min-width:0;padding-bottom:8px}
 .lp-head .lp-who{font-family:var(--f-disp);font-weight:700;font-size:13.5px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .lp-head .lp-pct{margin-left:auto;font-family:var(--f-disp);font-weight:800;font-size:15px;font-variant-numeric:tabular-nums;letter-spacing:-.02em}
 .lp-hrs{grid-column:1;position:relative}
 .lp-hrs span{position:absolute;right:6px;transform:translateY(-50%);font-family:var(--f-mono);font-size:9.5px;color:var(--ink-3);letter-spacing:-.03em}
-.lp-col{position:relative;height:calc(17 * var(--ph));border-left:1px solid var(--line);border-bottom:1px solid var(--line);background:repeating-linear-gradient(to bottom,var(--line) 0 1px,transparent 1px var(--ph))}
+.lp-col{position:relative;height:calc(17 * var(--ph));border-left:1px solid var(--line);border-bottom:1px solid var(--line);background:repeating-linear-gradient(to bottom,var(--line) 0 1px,transparent 1px calc(100% / 17))}
 .lp-ev{position:absolute;left:3px;right:2px;border-radius:5px;border-left:3px solid;padding:0 6px;font-size:10px;line-height:1.25;overflow:hidden;display:flex;align-items:center}
 .lp-ev.s{background:color-mix(in srgb,var(--signal) 20%,var(--panel));border-color:var(--signal);color:color-mix(in srgb,var(--signal) 75%,var(--ink))}
 .lp-ev.n{background:color-mix(in srgb,var(--noise) 20%,var(--panel));border-color:var(--noise);color:color-mix(in srgb,var(--noise) 75%,var(--ink))}
@@ -1343,7 +1348,7 @@ function dayPreview(){
   head.appendChild(el("span","lp-date","6am – 11pm"));
   box.appendChild(head);
 
-  var g=el("div","lp-two"),PH=21,TOP=360;
+  var g=el("div","lp-two"),SPAN=1020,TOP=360;
   g.appendChild(el("div"));
   LP_DAY.forEach(function(d){
     var h=el("div","lp-head");
@@ -1359,7 +1364,7 @@ function dayPreview(){
   var hrs=el("div","lp-hrs");
   [6,9,12,15,18,21].forEach(function(h){
     var sp=el("span",null,(h>12?h-12:h)+(h<12?"am":"pm"));
-    sp.style.top=((h*60-TOP)/60*PH)+"px";
+    sp.style.top=((h*60-TOP)/SPAN*100)+"%";
     hrs.appendChild(sp);
   });
   g.appendChild(hrs);
@@ -1367,8 +1372,8 @@ function dayPreview(){
     var col=el("div","lp-col");
     d[2].forEach(function(b){
       var e=el("div","lp-ev "+b[2]);
-      e.style.top=((b[0]-TOP)/60*PH)+"px";
-      e.style.height=((b[1]-b[0])/60*PH)+"px";
+      e.style.top=((b[0]-TOP)/SPAN*100)+"%";
+      e.style.height=((b[1]-b[0])/SPAN*100)+"%";
       if(b[1]-b[0]>=40)e.appendChild(el("b",null,b[3]));
       col.appendChild(e);
     });
