@@ -294,8 +294,10 @@ body:has(.areamenu) .selbar,body:has(.dragtip) .selbar{display:none}
 .pane-head:has(.quip){flex-wrap:wrap;row-gap:8px}
 .pane-head:has(.quip) .pane-name{flex:none;max-width:100%}
 .score:has(.quip){flex:1 1 auto;justify-content:flex-end;align-items:center;gap:8px;min-width:0}
-.score .quip{flex:0 1 auto;min-width:0;max-width:12.5em;margin-right:4px;font-size:12px;font-weight:500;line-height:1.25;color:var(--ink-2);text-wrap:balance}
+.score .quip{flex:0 1 auto;min-width:0;margin-right:4px;font-size:12px;font-weight:500;line-height:1.25;color:var(--ink-2);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .score .chip.hrs{flex:none}
+/* Phones: the quip keeps its one line whole; the hours chip drops below it. */
+@media(max-width:520px){.score:has(.quip){flex-wrap:wrap;row-gap:6px}.score .quip{flex:none;max-width:100%}}
 .score .big{font-family:var(--f-disp);font-size:26px;font-weight:800;letter-spacing:-.02em;font-variant-numeric:tabular-nums}
 .score .chip.hrs{font-size:14px;padding:3px 10px}
 .chip{font-family:var(--f-mono);font-size:11px;padding:2px 7px;border-radius:999px;background:var(--panel-2);border:1px solid var(--line);color:var(--ink-2);white-space:nowrap}
@@ -1804,7 +1806,7 @@ function legendRow(){
    number: 30 is "useless and a chud", 67 is "ok ig". */
 var QUIPS=[[90,"im fucking tuff as shit"],[80,"lowk mog"],[73,"pretty good"],[67,"ok ig"],
   [60,"moderately useless but recoverable"],[50,"pretty useless stop gooning"],
-  [30,"useless and a chud"],[0,"im a chopped chud w/ no purpose to exist"]];
+  [30,"useless and a chud"],[0,"chud w/ no purpose to exist"]];
 function scoreQuip(p){
   if(p===null)return"";
   for(var i=0;i<QUIPS.length;i++)if(p>=QUIPS[i][0])return QUIPS[i][1];
