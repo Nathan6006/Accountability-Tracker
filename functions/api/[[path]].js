@@ -25,8 +25,8 @@
  * details beyond its label. Each person only ever writes their own keys.
  *
  * Tasks are one running list per person, not per day: `tasks:<store>`,
- * holding { items: [{ id, text, due, done, doneAt, createdAt, group }],
- * groups: [{ id, name, parent, collapsed }], migrated, areas: [{ name, uses }],
+ * holding { items: [{ id, text, due, done, doneAt, createdAt, group, pin?, unpin? }],
+ * groups: [{ id, name, parent, collapsed, color? }], migrated, areas: [{ name, uses }],
  * noiseAreas: [{ name, uses }] } — the label menus for signal and for noise.
  * A label removed from a menu carries deletedAt for 3 hours (undo), then goes.
  * Only the owner writes their list, so the whole list is replaced on save.
@@ -371,6 +371,8 @@ function cleanReminders(v) {
       doneAt: t && t.done ? str(t.doneAt, 40) : "",
       createdAt: str(t && t.createdAt, 40),
       group: str(t && t.group, 40),
+      ...(t && t.pin ? { pin: true } : {}),
+      ...(t && t.unpin ? { unpin: true } : {}),
     }))
     .filter((t) => t.id && t.text);
 }
@@ -383,6 +385,7 @@ function cleanGroups(v) {
       name: str(g && g.name, 80),
       parent: str(g && g.parent, 40),
       collapsed: !!(g && g.collapsed),
+      ...(g && /^#[0-9a-f]{6}$/i.test(g.color || "") ? { color: g.color } : {}),
     }))
     .filter((g) => g.id);
 }
