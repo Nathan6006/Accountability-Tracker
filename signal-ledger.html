@@ -1,4 +1,4 @@
-<title>Signal to Noise</title>
+<title>kyme</title>
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Instrument+Sans:wght@500;600;700&family=JetBrains+Mono:wght@400;500;700&family=Public+Sans:wght@400;500;600&display=swap">
 <style>
@@ -730,7 +730,7 @@ th{color:var(--ink-3);font-weight:500;font-size:10.5px;letter-spacing:.07em;text
 <header class="topbar">
   <div class="wrap bar">
     <div class="brand">
-      <h1>Signal to Noise</h1>
+      <h1>kyme</h1>
     </div>
     <nav class="tabs" id="tabs" role="tablist" aria-label="Sections"></nav>
     <div class="who" id="who"></div>
@@ -1067,7 +1067,7 @@ function cleanList(v){
   }
   /* A list saved before the noise menu existed has none yet (null): it's
      started from the labels already on noise blocks, see splitLabels(). */
-  return{items:items,groups:groups,migrated:!!(v&&v.migrated),general:!!(v&&v.general),areas:labels(v&&Array.isArray(v.areas)?v.areas:[]),
+  return{items:items,groups:groups,migrated:!!(v&&v.migrated),general:!!(v&&v.general),updatedAt:v&&typeof v.updatedAt==="string"?v.updatedAt:"",areas:labels(v&&Array.isArray(v.areas)?v.areas:[]),
     noiseAreas:v&&Array.isArray(v.noiseAreas)?labels(v.noiseAreas):null};
 }
 function newId(){return Date.now().toString(36)+Math.random().toString(36).slice(2,7);}
@@ -1208,10 +1208,16 @@ function flush(){
   var body={};
   var items=payloadFor(ids);
   if(items.length)body.entries=items;
-  if(mineList)body.tasks=[{person:me,items:tasks[me].items,groups:tasks[me].groups,migrated:tasks[me].migrated,general:!!tasks[me].general,areas:tasks[me].areas,noiseAreas:tasks[me].noiseAreas||undefined}];
+  if(mineList)body.tasks=[{person:me,items:tasks[me].items,groups:tasks[me].groups,migrated:tasks[me].migrated,general:!!tasks[me].general,base:tasks[me].updatedAt||"",areas:tasks[me].areas,noiseAreas:tasks[me].noiseAreas||undefined}];
   setNote("saving…");
-  return api("POST","ledger",body).then(function(){
+  return api("POST","ledger",body).then(function(res){
     sent();
+    /* The server folded in changes made elsewhere (Claude): fetch them.
+       Otherwise the saved list is now the base for the next save. */
+    if(mineList&&res&&res.tasksAt){
+      if(res.merged)setTimeout(pull,300);
+      else{tasks[me].updatedAt=res.tasksAt;tsSave();}
+    }
     saveDirty();
     setNote("saved");
     lastRemote="";lastTasksRemote="";
@@ -1284,9 +1290,12 @@ function signedOut(){
 }
 
 /* Take what the server says about your account: friends may have come or gone. */
+var tzSent=false;
 function takeMe(me){
   if(!me||me.username!==state.me)return;
   account=keepDay(me);
+  var tz="";try{tz=Intl.DateTimeFormat().resolvedOptions().timeZone||"";}catch(e){}
+  if(tz&&me.tz!==tz&&!tzSent){tzSent=true;api("POST","prefs",{day:me.day,tz:tz}).then(function(){},function(){tzSent=false;});}
   applyRange(me.day.start,me.day.end);
   try{localStorage.setItem("sl2.account",JSON.stringify(me));}catch(e){}
   var had=state.friend;

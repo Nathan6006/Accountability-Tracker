@@ -1,5 +1,5 @@
 /**
- * Signal to Noise API, on Cloudflare Pages Functions + KV.
+ * kyme API (formerly Signal to Noise), on Cloudflare Pages Functions + KV.
  *
  * Accounts: `user:<username>` holds { username, store, salt, hash, iter, pwv,
  * createdAt } and is written only on sign-up and password change. `store`
@@ -41,11 +41,14 @@
  * Passwords are PBKDF2-SHA256 with a per-user salt.
  */
 
+import {
+  USERNAME, str, b64, unb64, hashPassword, sameString, getUser, getSocial, getPrefs, hour, validTz,
+  monthsOf, toMidnightDays, cleanReminders, cleanGroups, applyOps, keptOps,
+} from "../../shared/store.js";
+
 const MAX_BLOCKS = 80;
 const MAX_TEXT = 240;
 const MAX_TASKS = 4000;
-const MAX_REMINDERS = 400;
-const MAX_GROUPS = 100;
 const MAX_AREAS = 200;
 const MAX_FRIENDS = 200;
 const PBKDF2_ITER = 100000; // the most Workers allows
@@ -53,7 +56,6 @@ const SESSION_DAYS = 60;
 const COOKIE = "sl_session";
 // Store names already taken by the original accounts' data.
 const RESERVED = ["nathan", "karan"];
-const USERNAME = /^[a-z0-9_]{3,20}$/;
 
 const json = (body, status = 200, headers = {}) =>
   new Response(JSON.stringify(body), {
@@ -61,28 +63,12 @@ const json = (body, status = 200, headers = {}) =>
     headers: { "content-type": "application/json; charset=utf-8", "cache-control": "no-store", ...headers },
   });
 
-const str = (v, cap) => (typeof v === "string" ? v.slice(0, cap) : "");
 
 /* ---------------- crypto ---------------- */
 
 const enc = new TextEncoder();
-const b64 = (buf) => btoa(String.fromCharCode(...new Uint8Array(buf)));
-const unb64 = (s) => Uint8Array.from(atob(s), (c) => c.charCodeAt(0));
 const b64url = (s) => btoa(s).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
 const unb64url = (s) => atob(s.replace(/-/g, "+").replace(/_/g, "/"));
-
-async function hashPassword(password, salt, iter) {
-  const key = await crypto.subtle.importKey("raw", enc.encode(password), "PBKDF2", false, ["deriveBits"]);
-  const bits = await crypto.subtle.deriveBits({ name: "PBKDF2", hash: "SHA-256", salt, iterations: iter }, key, 256);
-  return b64(bits);
-}
-
-function sameString(a, b) {
-  if (a.length !== b.length) return false;
-  let diff = 0;
-  for (let i = 0; i < a.length; i++) diff |= a.charCodeAt(i) ^ b.charCodeAt(i);
-  return diff === 0;
-}
 
 async function hmac(secret, data) {
   const key = await crypto.subtle.importKey("raw", enc.encode(secret), { name: "HMAC", hash: "SHA-256" }, false, ["sign"]);
@@ -131,32 +117,22 @@ async function currentUser(request, env) {
 
 /* ---------------- users ---------------- */
 
-const getUser = (env, name) => (USERNAME.test(name || "") ? env.LEDGER.get(`user:${name}`, "json") : null);
 const putUser = (env, user) => env.LEDGER.put(`user:${user.username}`, JSON.stringify(user));
 
-async function getSocial(env, name) {
-  const s = (await env.LEDGER.get(`social:${name}`, "json")) || {};
-  return { friends: s.friends || [], incoming: s.incoming || [], outgoing: s.outgoing || [] };
-}
 const putSocial = (env, name, s) => env.LEDGER.put(`social:${name}`, JSON.stringify(s));
 
-const publicMe = (user, social, prefs) => ({ username: user.username, ...social, ...(prefs ? { day: prefs.day } : {}) });
+const publicMe = (user, social, prefs) => ({ username: user.username, ...social, ...(prefs ? { day: prefs.day, ...(prefs.tz ? { tz: prefs.tz } : {}) } : {}) });
 
 /* Where your day starts and ends, as clock hours 0-23. Equal means a full
    24 hours; otherwise it runs from start up to end, past midnight if needed. */
-const DEFAULT_DAY = { start: 5, end: 5 };
-const hour = (v) => (Number.isInteger(v) && v >= 0 && v <= 23 ? v : null);
-async function getPrefs(env, name) {
-  const p = (await env.LEDGER.get(`prefs:${name}`, "json")) || {};
-  const d = p.day || {};
-  return { day: hour(d.start) == null || hour(d.end) == null ? { ...DEFAULT_DAY } : { start: d.start, end: d.end } };
-}
 async function setPrefs(request, env, me) {
   const body = await readBody(request);
   if (!body) return json({ error: "bad_json" }, 400);
   const d = body.day || {};
   if (hour(d.start) == null || hour(d.end) == null) return json({ error: "bad_day" }, 400);
   const prefs = { day: { start: d.start, end: d.end } };
+  const tz = validTz(body.tz) || (await getPrefs(env, me.username)).tz;
+  if (tz) prefs.tz = tz;
   await env.LEDGER.put(`prefs:${me.username}`, JSON.stringify(prefs));
   return json({ me: publicMe(me, await getSocial(env, me.username), prefs) });
 }
@@ -360,130 +336,6 @@ function cleanAreaList(v) {
   return out;
 }
 
-function cleanReminders(v) {
-  if (!Array.isArray(v)) return [];
-  return v.slice(0, MAX_REMINDERS)
-    .map((t) => ({
-      id: str(t && t.id, 40),
-      text: str(t && t.text, 500).trim(),
-      due: /^\d{4}-\d{2}-\d{2}$/.test((t && t.due) || "") ? t.due : "",
-      done: !!(t && t.done),
-      doneAt: t && t.done ? str(t.doneAt, 40) : "",
-      createdAt: str(t && t.createdAt, 40),
-      group: str(t && t.group, 40),
-      ...(t && t.pin ? { pin: true } : {}),
-      ...(t && t.unpin ? { unpin: true } : {}),
-    }))
-    .filter((t) => t.id && t.text);
-}
-
-function cleanGroups(v) {
-  if (!Array.isArray(v)) return [];
-  return v.slice(0, MAX_GROUPS)
-    .map((g) => ({
-      id: str(g && g.id, 40),
-      name: str(g && g.name, 80),
-      parent: str(g && g.parent, 40),
-      collapsed: !!(g && g.collapsed),
-      ...(g && /^#[0-9a-f]{6}$/i.test(g.color || "") ? { color: g.color } : {}),
-    }))
-    .filter((g) => g.id);
-}
-
-/* The months with a ledger doc. Without an index yet, find them by listing. */
-async function monthsOf(env, store) {
-  const known = await env.LEDGER.get(`months:${store}`, "json");
-  if (Array.isArray(known)) return known;
-  const out = [];
-  let cursor;
-  do {
-    const page = await env.LEDGER.list({ prefix: `ledger:${store}:`, cursor });
-    for (const k of page.keys) out.push(k.name.slice(`ledger:${store}:`.length));
-    cursor = page.list_complete ? null : page.cursor;
-  } while (cursor);
-  return out;
-}
-
-/* Days used to run 6am to 6am, so a slot from midnight to 6am on day D was
-   really the early morning of D+1. Days now run midnight to midnight; a day
-   without `mid` is still in the old layout. Moving those slots onto the next
-   day (latest first, so the next day is already settled) is deterministic,
-   so two reads racing each other write the same result. */
-function hourOf(k) { return Number(String(k).split(":")[0]); }
-// Spread an older entry's whole-hour or quarter keys into 5-minute slots.
-function fiveMinute(e) {
-  if (e.step === 5) return;
-  const spread = (o) => {
-    const out = {};
-    for (const k of Object.keys(o || {})) {
-      const m = /^(\d{1,2})(?::(\d\d))?$/.exec(k);
-      if (!m) continue;
-      const mins = m[2] == null ? [0, 5, 10, 15, 20, 25, 30, 35, 40, 45, 50, 55]
-        : Number(m[2]) % 15 ? [] : [0, 5, 10].map((x) => Number(m[2]) + x);
-      for (const mm of mins) {
-        const nk = `${m[1]}:${String(mm).padStart(2, "0")}`;
-        if (!(nk in out)) out[nk] = o[k];
-      }
-    }
-    return out;
-  };
-  e.hours = spread(e.hours);
-  e.areas = spread(e.areas);
-  e.segs = spread(e.segs);
-  e.step = 5;
-}
-function nextDate(date) {
-  const d = new Date(`${date}T00:00:00Z`);
-  d.setUTCDate(d.getUTCDate() + 1);
-  return d.toISOString().slice(0, 10);
-}
-async function toMidnightDays(env, store, months, docs) {
-  const where = {};
-  docs.forEach((doc, i) => { for (const date of Object.keys(doc || {})) where[date] = i; });
-  const dates = Object.keys(where).sort().reverse();
-  if (dates.every((d) => docs[where[d]][d].mid)) return docs;
-  const changed = new Set();
-  const added = [];
-  for (const date of dates) {
-    const e = docs[where[date]][date];
-    if (e.mid) continue;
-    e.mid = 1;
-    changed.add(where[date]);
-    const early = Object.keys(e.hours || {}).filter((k) => hourOf(k) < 6);
-    if (!early.length) continue;
-    fiveMinute(e);
-    const next = nextDate(date);
-    if (!(next in where)) {
-      const month = next.slice(0, 7);
-      let i = months.indexOf(month);
-      if (i < 0) { months.push(month); docs.push({}); i = docs.length - 1; added.push(month); }
-      docs[i][next] = { step: 5, mid: 1, blocks: [], tasks: "", hours: {}, areas: {}, segs: {}, notes: {} };
-      where[next] = i;
-    }
-    const t = docs[where[next]][next];
-    fiveMinute(t);
-    t.hours = t.hours || {}; t.areas = t.areas || {}; t.segs = t.segs || {}; t.notes = t.notes || {};
-    for (const k of Object.keys(e.hours)) {
-      if (hourOf(k) >= 6) continue;
-      if (!(k in t.hours)) {
-        t.hours[k] = e.hours[k];
-        if (e.areas && e.areas[k]) t.areas[k] = e.areas[k];
-        if (e.segs && e.segs[k]) {
-          t.segs[k] = e.segs[k];
-          if (e.notes && e.notes[e.segs[k]]) t.notes[e.segs[k]] = e.notes[e.segs[k]];
-        }
-      }
-      delete e.hours[k];
-      if (e.areas) delete e.areas[k];
-      if (e.segs) delete e.segs[k];
-    }
-    changed.add(where[next]);
-  }
-  if (added.length) await env.LEDGER.put(`months:${store}`, JSON.stringify([...months].sort()));
-  await Promise.all([...changed].map((i) => env.LEDGER.put(`ledger:${store}:${months[i]}`, JSON.stringify(docs[i]))));
-  return docs;
-}
-
 /* One person's days and task list, keyed by their username. For a friend
    (`own` false) the plan is left out: no schedule, no task text, no list. */
 async function readPerson(env, user, entries, tasks, own) {
@@ -493,7 +345,7 @@ async function readPerson(env, user, entries, tasks, own) {
     ...months.map((m) => env.LEDGER.get(`ledger:${user.store}:${m}`, "json")),
   ]);
   const docs = await toMidnightDays(env, user.store, months.slice(), read.map((d) => d || {}));
-  if (list) tasks[user.username] = list;
+  if (list) { const { ops, ...rest } = list; tasks[user.username] = rest; }
   docs.forEach((doc) => {
     for (const date of Object.keys(doc || {})) {
       const e = doc[date] || {};
@@ -615,19 +467,26 @@ async function writeLedger(request, env, me) {
     }
     await env.LEDGER.put(name, JSON.stringify(doc));
   }
+  let tasksAt = "";
+  let merged = 0;
   for (const l of lists) {
+    const prev = await env.LEDGER.get(`tasks:${me.store}`, "json");
     // A page from before the noise menu existed leaves it out: keep the stored one.
     let noise = Array.isArray(l.noiseAreas) ? cleanAreaList(l.noiseAreas) : null;
-    if (!noise) {
-      const prev = await env.LEDGER.get(`tasks:${me.store}`, "json");
-      if (prev && Array.isArray(prev.noiseAreas)) noise = prev.noiseAreas;
-    }
+    if (!noise && prev && Array.isArray(prev.noiseAreas)) noise = prev.noiseAreas;
+    const list = { items: cleanReminders(l.items), groups: cleanGroups(l.groups) };
+    // Changes made through the connector after the copy this page started from.
+    const base = typeof l.base === "string" && l.base ? l.base : null;
+    const ops = keptOps(prev && prev.ops);
+    if (base) merged += applyOps(list, ops, base);
+    tasksAt = new Date().toISOString();
+    if (prev && prev.updatedAt && tasksAt <= prev.updatedAt) tasksAt = new Date(Date.parse(prev.updatedAt) + 1).toISOString();
     await env.LEDGER.put(
       `tasks:${me.store}`,
-      JSON.stringify({ items: cleanReminders(l.items), groups: cleanGroups(l.groups), migrated: !!l.migrated, ...(l.general ? { general: true } : {}), areas: cleanAreaList(l.areas), ...(noise ? { noiseAreas: noise } : {}), updatedAt: new Date().toISOString() }),
+      JSON.stringify({ items: cleanReminders(list.items), groups: cleanGroups(list.groups), migrated: !!l.migrated, ...(l.general ? { general: true } : {}), areas: cleanAreaList(l.areas), ...(noise ? { noiseAreas: noise } : {}), ...(ops.length ? { ops } : {}), updatedAt: tasksAt }),
     );
   }
-  return json({ ok: true, months: groups.size, lists: lists.length });
+  return json({ ok: true, months: groups.size, lists: lists.length, ...(lists.length ? { tasksAt, merged } : {}) });
 }
 
 /* ---------------- routing ---------------- */
