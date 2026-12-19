@@ -1,12 +1,1 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 120">
-<style>.night{display:none}@media(prefers-color-scheme:dark){.night{display:inline}.day{display:none}}</style>
-<g class="day">  <g id="daybreak-l" transform="translate(0 0) scale(1)">
-    <path d="M102.58138 67.57551 A43.25 43.25 0 0 1 21.65209 80" fill="none" stroke="#105143" stroke-width="28.6" stroke-linecap="round" stroke-linejoin="round"/>
-    <path d="M21.65209 40 A43.25 43.25 0 0 1 52.42449 17.41862" fill="none" stroke="#105143" stroke-width="28.6" stroke-linecap="round" stroke-linejoin="round"/>
-    <circle cx="90.58237" cy="29.41763" r="14.3" fill="#D8662D"/>
-  </g></g>
-<g class="night">  <g id="daybreak-d" transform="translate(0 0) scale(1)">
-    <path d="M102.58138 67.57551 A43.25 43.25 0 0 1 21.65209 80" fill="none" stroke="#7BE6BF" stroke-width="28.6" stroke-linecap="round" stroke-linejoin="round"/>
-    <path d="M21.65209 40 A43.25 43.25 0 0 1 52.42449 17.41862" fill="none" stroke="#7BE6BF" stroke-width="28.6" stroke-linecap="round" stroke-linejoin="round"/>
-    <circle cx="90.58237" cy="29.41763" r="14.3" fill="#FFA36B"/>
-  </g></g></svg>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 120"><style>.t{fill:#0A3029}.r{stroke:#7BE6BF}.o{fill:#FF9A5E}@media (prefers-color-scheme:dark){.t{fill:#16604F}}</style><g><path class="t" d="M28 0H92A28 28 0 0 1 120 28V92A28 28 0 0 1 92 120H28A28 28 0 0 1 0 92V28A28 28 0 0 1 28 0Z"/><g transform="translate(13.92 13.92) scale(0.768)"><path class="r" d="M102.58138 67.57551 A43.25 43.25 0 0 1 21.65209 80M21.65209 40 A43.25 43.25 0 0 1 52.42449 17.41862" fill="none" stroke-width="28.6" stroke-linecap="round" stroke-linejoin="round"/><circle class="o" cx="90.58237" cy="29.41763" r="14.3"/></g></g></svg>
