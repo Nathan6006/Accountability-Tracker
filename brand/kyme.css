@@ -1,0 +1,21 @@
+:root {
+  --kyme-ink: #0A3029;
+  --kyme-pine: #105143;
+  --kyme-orange: #FF702E;
+  --kyme-mint: #7BE6BF;
+  --kyme-peach: #FF914F;
+  --kyme-mist: #EFF5ED;
+  --kyme-ivory: #FFF8ED;
+  --kyme-noise: #89958F;
+  --kyme-font: "DM Sans", system-ui, sans-serif;
+  --kyme-surface: #FFFFFF;
+  --kyme-text: var(--kyme-ink);
+  --kyme-ring: var(--kyme-pine);
+  --kyme-dot: var(--kyme-orange);
+}
+[data-theme="dark"] {
+  --kyme-surface: var(--kyme-ink);
+  --kyme-text: var(--kyme-ivory);
+  --kyme-ring: var(--kyme-mint);
+  --kyme-dot: var(--kyme-peach);
+}

@@ -22,6 +22,15 @@ mkdir -p public
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="kyme">
 <link rel="manifest" href="/manifest.webmanifest">
+<link rel="icon" href="/favicon.ico" sizes="any">
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png">
+<link rel="mask-icon" href="/pinned-tab.svg" color="#105143">
+<meta property="og:title" content="kyme">
+<meta property="og:description" content="Score every 5 minutes of your day as signal or noise, keep one task list, and keep up with friends.">
+<meta property="og:image" content="https://usekyme.pages.dev/og.png">
+<meta property="og:url" content="https://usekyme.pages.dev/">
+<meta name="twitter:card" content="summary_large_image">
 <meta name="theme-color" content="#fcfcfb" media="(prefers-color-scheme: light)">
 <meta name="theme-color" content="#1a1a19" media="(prefers-color-scheme: dark)">
 <style>

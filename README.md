@@ -1,3 +1,5 @@
+<img src="brand/kyme-horizontal-light.svg" alt="kyme" height="56">
+
 # kyme
 
 An accountability tracker to stay locked in, quantitatively. Score your free time as signal or noise, 
@@ -15,3 +17,7 @@ connector, then sign in with your kyme account. `shared/store.js` is the
 storage code it shares with the app's API.
 
 Deploy it with `cd mcp && npm install && npx wrangler deploy`.
+
+## Brand
+
+`brand/` holds the logo masters (Daybreak D21B, Pine) and the palette.

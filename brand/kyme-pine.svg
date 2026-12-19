@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 120" role="img" aria-label="kyme">
+  <g id="tile" transform="translate(0 0) scale(1)">
+    <path d="M0 0H120V120H0Z" fill="#0A3029"/>
+  </g>
+  <g id="daybreak" transform="translate(13.92 13.92) scale(0.768)">
+    <path d="M104.437 54.30854 A44.8 44.8 0 0 1 17.6029 74.475" fill="none" stroke="#7BE6BF" stroke-width="22.5" stroke-linecap="round" stroke-linejoin="round"/>
+    <path d="M17.6029 45.525 A44.8 44.8 0 0 1 65.69146 15.563" fill="none" stroke="#7BE6BF" stroke-width="22.5" stroke-linecap="round" stroke-linejoin="round"/>
+    <circle cx="91.67838" cy="28.32162" r="11.25" fill="#FF914F"/>
+  </g>
+</svg>

@@ -9,6 +9,15 @@
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="kyme">
 <link rel="manifest" href="/manifest.webmanifest">
+<link rel="icon" href="/favicon.ico" sizes="any">
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png">
+<link rel="mask-icon" href="/pinned-tab.svg" color="#105143">
+<meta property="og:title" content="kyme">
+<meta property="og:description" content="Score every 5 minutes of your day as signal or noise, keep one task list, and keep up with friends.">
+<meta property="og:image" content="https://usekyme.pages.dev/og.png">
+<meta property="og:url" content="https://usekyme.pages.dev/">
+<meta name="twitter:card" content="summary_large_image">
 <meta name="theme-color" content="#fcfcfb" media="(prefers-color-scheme: light)">
 <meta name="theme-color" content="#1a1a19" media="(prefers-color-scheme: dark)">
 <style>
@@ -19,29 +28,32 @@ img{max-width:100%}
 </style>
 <title>kyme</title>
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Instrument+Sans:wght@500;600;700&family=JetBrains+Mono:wght@400;500;700&family=Public+Sans:wght@400;500;600&display=swap">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=DM+Sans:opsz,wght@9..40,400;9..40,500;9..40,600;9..40,700;9..40,800&family=JetBrains+Mono:wght@400;500;700&display=swap">
 <style>
 *{box-sizing:border-box}
 :root{
   --bg:#fcfcfb;--panel:#ffffff;--panel-2:#f3f4f1;--line:#e4e5e0;--line-2:#cfd2cb;
   --ink:#191b1a;--ink-2:#565b59;--ink-3:#888d8a;
   --me:#2f6fd0;--them:#d4703a;
-  --signal:#17876a;--noise:#c25540;--na:#9aa0a0;
-  --sig-soft:#e4f0ec;--noi-soft:#f9e8e3;--na-soft:#eceeeb;
+  --signal:#17876a;--noise:#d8662d;--na:#9aa0a0;
+  --sig-soft:#e4f0ec;--noi-soft:#fbeadf;--na-soft:#eceeeb;
   --shadow:0 1px 2px rgba(20,24,22,.05),0 10px 26px -16px rgba(20,24,22,.32);
   color-scheme:light;
   --glass:rgba(255,255,255,.58);--glass-edge:rgba(255,255,255,.75);--glass-hi:rgba(255,255,255,.95);--glass-lo:rgba(20,24,22,.07);--glass-lens:rgba(20,24,22,.075);
   --glass-shadow:0 12px 32px -12px rgba(20,24,22,.28),0 2px 8px rgba(20,24,22,.06);
-  --f-disp:"Instrument Sans",ui-sans-serif,system-ui,sans-serif;
-  --f-body:"Public Sans",ui-sans-serif,system-ui,-apple-system,sans-serif;
+  --f-disp:"DM Sans",ui-sans-serif,system-ui,sans-serif;
+  --f-body:"DM Sans",ui-sans-serif,system-ui,-apple-system,sans-serif;
+  /* kyme brand (brand/colors.json): the header logo's colors per theme */
+  --logo-tile:#0A3029;--logo-ring:#7BE6BF;--logo-dot:#FF9A5E;--logo-ink:#0A3029;
   --f-mono:"JetBrains Mono",ui-monospace,SFMono-Regular,Menlo,monospace;
 }
 @media (prefers-color-scheme:dark){:root:not([data-theme="light"]){
   --bg:#1a1a19;--panel:#222422;--panel-2:#2a2c2a;--line:#333633;--line-2:#454945;
   --ink:#ecedeb;--ink-2:#a6aba8;--ink-3:#7c817e;
   --me:#4b8bde;--them:#cb7840;
-  --signal:#2aa37e;--noise:#d9694e;--na:#6f7573;
-  --sig-soft:#16302a;--noi-soft:#3a2420;--na-soft:#2b2e2c;
+  --signal:#2aa37e;--noise:#ea7840;--na:#6f7573;
+  --sig-soft:#16302a;--noi-soft:#3b261a;
+  --logo-tile:#EFF5ED;--logo-ring:#105143;--logo-dot:#EA6B2E;--logo-ink:#FFF8ED;--na-soft:#2b2e2c;
   --shadow:0 1px 2px rgba(0,0,0,.4),0 10px 26px -16px rgba(0,0,0,.8);
   color-scheme:dark;
   --glass:rgba(44,46,44,.55);--glass-edge:rgba(255,255,255,.13);--glass-hi:rgba(255,255,255,.22);--glass-lo:rgba(0,0,0,.25);--glass-lens:rgba(255,255,255,.11);
@@ -51,8 +63,9 @@ img{max-width:100%}
   --bg:#1a1a19;--panel:#222422;--panel-2:#2a2c2a;--line:#333633;--line-2:#454945;
   --ink:#ecedeb;--ink-2:#a6aba8;--ink-3:#7c817e;
   --me:#4b8bde;--them:#cb7840;
-  --signal:#2aa37e;--noise:#d9694e;--na:#6f7573;
-  --sig-soft:#16302a;--noi-soft:#3a2420;--na-soft:#2b2e2c;
+  --signal:#2aa37e;--noise:#ea7840;--na:#6f7573;
+  --sig-soft:#16302a;--noi-soft:#3b261a;
+  --logo-tile:#EFF5ED;--logo-ring:#105143;--logo-dot:#EA6B2E;--logo-ink:#FFF8ED;--na-soft:#2b2e2c;
   --shadow:0 1px 2px rgba(0,0,0,.4),0 10px 26px -16px rgba(0,0,0,.8);
   color-scheme:dark;
   --glass:rgba(44,46,44,.55);--glass-edge:rgba(255,255,255,.13);--glass-hi:rgba(255,255,255,.22);--glass-lo:rgba(0,0,0,.25);--glass-lens:rgba(255,255,255,.11);
@@ -71,6 +84,12 @@ button{font:inherit;color:inherit}
 .bar{display:flex;align-items:center;justify-content:space-between;gap:14px;flex-wrap:wrap;padding-block:11px}
 .brand{display:flex;align-items:baseline;gap:10px;min-width:0}
 .brand h1{font-size:19px;font-weight:800}
+.brand-h{display:flex;align-items:center;line-height:0}
+.logo{height:28px;width:auto;display:block;overflow:visible}
+.logo .lg-tile{fill:var(--logo-tile)}
+.logo .lg-ring{fill:none;stroke:var(--logo-ring);stroke-linecap:round}
+.logo .lg-dot{fill:var(--logo-dot)}
+.logo .lg-word path{fill:none;stroke:var(--logo-ink);stroke-linecap:round;stroke-linejoin:round}
 .who{display:flex;align-items:center;gap:8px;font-size:12.5px;color:var(--ink-3)}
 .pill{display:inline-flex;align-items:center;gap:6px;border:1px solid var(--line-2);background:var(--panel);border-radius:999px;padding:4px 11px;font-size:12.5px;cursor:pointer}
 .pill[aria-pressed="true"]{border-color:transparent;background:var(--ink);color:var(--bg)}
@@ -774,7 +793,7 @@ th{color:var(--ink-3);font-weight:500;font-size:10.5px;letter-spacing:.07em;text
 <header class="topbar">
   <div class="wrap bar">
     <div class="brand">
-      <h1>kyme</h1>
+      <h1 class="brand-h"><svg class="logo" viewBox="0 0 560 155" role="img" aria-label="kyme"><path class="lg-tile" d="M34.2 1H110.0A33.2 33.2 0 0 1 143.2 34.2V110.0A33.2 33.2 0 0 1 110.0 143.2H34.2A33.2 33.2 0 0 1 1 110.0V34.2A33.2 33.2 0 0 1 34.2 1Z"/><g transform="translate(17.4952 17.4952) scale(0.91008)"><path class="lg-ring" d="M103.97312 58.46216 A44 44 0 0 1 19.06121 76.125M19.06121 43.875 A44 44 0 0 1 61.53784 16.02688" stroke-width="24"/><circle class="lg-dot" cx="91.1127" cy="28.8873" r="12"/></g><g class="lg-word" transform="translate(182 10)"><path d="M10 10V102M63 40L10 82M35 63L67 102M92 40C98 58 107 80 120 101M151 40Q140 76 122 106C111 126 102 137 84 131M178 102V40M178 69C178 50 189 38 205 38C220 38 228 48 228 66V102M228 68Q228 38 254 38C270 38 279 48 279 66V102" stroke-width="18"/><path d="M307 68H368C368 49 355 37 338 37C319 37 305 51 305 71C305 91 320 105 340 105Q354 105 364 96" stroke-width="16.2"/></g></svg></h1>
     </div>
     <nav class="tabs" id="tabs" role="tablist" aria-label="Sections"></nav>
     <div class="who" id="who"></div>

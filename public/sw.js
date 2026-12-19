@@ -10,6 +10,7 @@ self.addEventListener("push", (e) => {
     body: d.body || "",
     tag: d.tag || "kyme",
     renotify: true,
+    icon: "/kyme-any-192.png",
     data: { url: d.url || "/" },
   }));
 });

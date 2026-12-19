@@ -379,13 +379,13 @@ const SCOPE_TEXT = {
 };
 
 function page(title, inner) {
-  return `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="color-scheme" content="light dark"><title>${esc(title)}</title>
+  return `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="color-scheme" content="light dark"><link rel="icon" href="https://usekyme.pages.dev/favicon.svg" type="image/svg+xml"><title>${esc(title)}</title>
 <style>
 :root{--bg:#fcfcfb;--panel:#fff;--line:#e4e5e0;--ink:#191b1a;--ink2:#565b59;--ink3:#888d8a;--sig:#17876a;--bad:#c25540}
-@media (prefers-color-scheme:dark){:root{--bg:#1a1a19;--panel:#222422;--line:#333633;--ink:#ecedeb;--ink2:#a6aba8;--ink3:#7c817e;--sig:#2aa37e;--bad:#d9694e}}
+@media (prefers-color-scheme:dark){:root{--bg:#1a1a19;--panel:#222422;--line:#333633;--ink:#ecedeb;--ink2:#a6aba8;--ink3:#7c817e;--sig:#2aa37e;--bad:#ea7840}}
 *{box-sizing:border-box}body{margin:0;min-height:100vh;display:grid;place-items:center;background:var(--bg);color:var(--ink);font:15px/1.5 ui-sans-serif,system-ui,-apple-system,sans-serif;padding:24px}
 main{width:100%;max-width:400px;background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:28px}
-.brand{font-weight:700;font-size:14px;color:var(--ink3);margin-bottom:14px}h1{font-size:21px;line-height:1.25;margin:0 0 8px;letter-spacing:-.01em}
+.brand{margin-bottom:18px;line-height:0}.logo{height:26px;width:auto}.lg-tile{fill:#0A3029}.lg-ring{fill:none;stroke:#7BE6BF;stroke-linecap:round}.lg-dot{fill:#FF9A5E}.lg-word path{fill:none;stroke:#0A3029;stroke-linecap:round;stroke-linejoin:round}@media (prefers-color-scheme:dark){.lg-tile{fill:#EFF5ED}.lg-ring{stroke:#105143}.lg-dot{fill:#EA6B2E}.lg-word path{stroke:#FFF8ED}}h1{font-size:21px;line-height:1.25;margin:0 0 8px;letter-spacing:-.01em}
 p{margin:0 0 16px;color:var(--ink2);font-size:14px}label.f{display:block;font-size:13px;font-weight:600;margin:12px 0 6px}
 input[type=text],input[type=password]{width:100%;font:inherit;font-size:16px;padding:10px 12px;border:1px solid var(--line);border-radius:10px;background:var(--bg);color:var(--ink)}
 input:focus{outline:2px solid var(--sig);outline-offset:1px}
@@ -393,7 +393,7 @@ input:focus{outline:2px solid var(--sig);outline-offset:1px}
 .scope input{margin-top:3px;accent-color:var(--sig)}
 .row{display:flex;gap:8px;margin-top:20px}button{flex:1;font:inherit;font-weight:600;padding:11px;border-radius:10px;border:1px solid var(--line);background:none;color:var(--ink);cursor:pointer}
 button.go{background:var(--ink);color:var(--bg);border-color:var(--ink)}.err{color:var(--bad);font-size:13.5px;margin:10px 0 0}.warn{color:var(--bad)}
-</style></head><body><main><div class="brand">kyme</div>${inner}</main></body></html>`;
+</style></head><body><main><div class="brand"><svg class="logo" viewBox="0 0 560 155" role="img" aria-label="kyme"><path class="lg-tile" d="M34.2 1H110.0A33.2 33.2 0 0 1 143.2 34.2V110.0A33.2 33.2 0 0 1 110.0 143.2H34.2A33.2 33.2 0 0 1 1 110.0V34.2A33.2 33.2 0 0 1 34.2 1Z"/><g transform="translate(17.4952 17.4952) scale(0.91008)"><path class="lg-ring" d="M103.97312 58.46216 A44 44 0 0 1 19.06121 76.125M19.06121 43.875 A44 44 0 0 1 61.53784 16.02688" stroke-width="24"/><circle class="lg-dot" cx="91.1127" cy="28.8873" r="12"/></g><g class="lg-word" transform="translate(182 10)"><path d="M10 10V102M63 40L10 82M35 63L67 102M92 40C98 58 107 80 120 101M151 40Q140 76 122 106C111 126 102 137 84 131M178 102V40M178 69C178 50 189 38 205 38C220 38 228 48 228 66V102M228 68Q228 38 254 38C270 38 279 48 279 66V102" stroke-width="18"/><path d="M307 68H368C368 49 355 37 338 37C319 37 305 51 305 71C305 91 320 105 340 105Q354 105 364 96" stroke-width="16.2"/></g></svg></div>${inner}</main></body></html>`;
 }
 const html = (body, status = 200, headers = new Headers()) => {
   headers.set("content-type", "text/html; charset=utf-8");
