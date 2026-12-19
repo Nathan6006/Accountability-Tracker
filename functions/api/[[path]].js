@@ -26,7 +26,7 @@
  *
  * Tasks are one running list per person, not per day: `tasks:<store>`,
  * holding { items: [{ id, text, due, done, doneAt, createdAt, group, pin?, unpin? }],
- * groups: [{ id, name, parent, collapsed, color? }], migrated, areas: [{ name, uses }],
+ * groups: [{ id, name, parent, collapsed, color? }], migrated, general?, areas: [{ name, uses }],
  * noiseAreas: [{ name, uses }] } — the label menus for signal and for noise.
  * A label removed from a menu carries deletedAt for 3 hours (undo), then goes.
  * Only the owner writes their list, so the whole list is replaced on save.
@@ -624,7 +624,7 @@ async function writeLedger(request, env, me) {
     }
     await env.LEDGER.put(
       `tasks:${me.store}`,
-      JSON.stringify({ items: cleanReminders(l.items), groups: cleanGroups(l.groups), migrated: !!l.migrated, areas: cleanAreaList(l.areas), ...(noise ? { noiseAreas: noise } : {}), updatedAt: new Date().toISOString() }),
+      JSON.stringify({ items: cleanReminders(l.items), groups: cleanGroups(l.groups), migrated: !!l.migrated, ...(l.general ? { general: true } : {}), areas: cleanAreaList(l.areas), ...(noise ? { noiseAreas: noise } : {}), updatedAt: new Date().toISOString() }),
     );
   }
   return json({ ok: true, months: groups.size, lists: lists.length });

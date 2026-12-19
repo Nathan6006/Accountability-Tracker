@@ -248,7 +248,8 @@ body.tdragging,body.tdragging *{cursor:grabbing!important;user-select:none;-webk
 .tp-empty{grid-column:1/-1;font-size:13px;color:var(--ink-3);border:1px dashed var(--line-2);border-radius:10px;padding:10px 14px}
 .tp-more{margin-top:8px;color:var(--me)}
 
-.tk-cards{columns:3 320px;column-gap:16px;margin-top:32px}
+.tk-cards{display:grid;grid-template-columns:repeat(var(--cols,3),minmax(0,1fr));gap:16px;align-items:start;margin-top:32px}
+.tk-col{min-width:0}
 .gcard{position:relative;break-inside:avoid;display:block;width:100%;margin:0 0 16px;background:var(--panel);border:1px solid var(--line);border-radius:14px;overflow:hidden;transition:border-color .2s,box-shadow .25s}
 .gcard:hover{border-color:var(--line-2);box-shadow:0 1px 2px rgba(20,24,22,.04),0 12px 28px -20px rgba(20,24,22,.35)}
 .gcard.inbox{background:none;border-style:dashed}
@@ -700,7 +701,7 @@ var saveTimer=null;
                     areas:[{name,uses}],      <- the "what was this?" menu for signal
                     noiseAreas:[{name,uses}]} <- and its own one for noise */
 var tasks={};
-function emptyList(){return{items:[],groups:[],migrated:false,areas:[],noiseAreas:[]};}
+function emptyList(){return{items:[],groups:[],migrated:false,general:false,areas:[],noiseAreas:[]};}
 var tasksDirty={};
 var tasksLoaded=false;
 var LABEL_GRACE=3*3600*1000; /* how long a label removed from a menu can be undone */
@@ -950,7 +951,7 @@ function cleanList(v){
   }
   /* A list saved before the noise menu existed has none yet (null): it's
      started from the labels already on noise blocks, see splitLabels(). */
-  return{items:items,groups:groups,migrated:!!(v&&v.migrated),areas:labels(v&&Array.isArray(v.areas)?v.areas:[]),
+  return{items:items,groups:groups,migrated:!!(v&&v.migrated),general:!!(v&&v.general),areas:labels(v&&Array.isArray(v.areas)?v.areas:[]),
     noiseAreas:v&&Array.isArray(v.noiseAreas)?labels(v.noiseAreas):null};
 }
 function newId(){return Date.now().toString(36)+Math.random().toString(36).slice(2,7);}
@@ -990,10 +991,26 @@ function splitLabels(){
   quietly(function(){markTasksDirty(me);});
 }
 
+/* Ungrouped tasks now live in General. Lists made before that kept them in a
+   top-level group called "Misc": once, move its tasks (and any subgroups) up
+   to General and drop the empty group. */
+function foldMisc(){
+  var me=state.me,L=tasks[me];
+  if(!me||!tasksLoaded||!L||L.general)return;
+  L.groups.filter(function(g){return!g.parent&&/^misc\.?$/i.test(g.name.trim());}).forEach(function(g){
+    L.items.forEach(function(t){if(t.group===g.id)t.group="";});
+    L.groups.forEach(function(c){if(c.parent===g.id)c.parent="";});
+    L.groups=L.groups.filter(function(x){return x!==g;});
+  });
+  L.general=true;
+  quietly(function(){markTasksDirty(me);});
+}
+
 /* Carry the old per-day task text into the running list, once: the most
    recent day that had any becomes the starting tasks. */
 function maybeMigrate(){
   splitLabels();
+  foldMisc();
   var me=state.me;
   if(!me||!tasksLoaded||!entriesLoaded||tasks[me].migrated)return;
   var best=null,limit=shift(todayISO(),1);
@@ -1075,7 +1092,7 @@ function flush(){
   var body={};
   var items=payloadFor(ids);
   if(items.length)body.entries=items;
-  if(mineList)body.tasks=[{person:me,items:tasks[me].items,groups:tasks[me].groups,migrated:tasks[me].migrated,areas:tasks[me].areas,noiseAreas:tasks[me].noiseAreas||undefined}];
+  if(mineList)body.tasks=[{person:me,items:tasks[me].items,groups:tasks[me].groups,migrated:tasks[me].migrated,general:!!tasks[me].general,areas:tasks[me].areas,noiseAreas:tasks[me].noiseAreas||undefined}];
   setNote("saving…");
   return api("POST","ledger",body).then(function(){
     sent();
@@ -1952,7 +1969,7 @@ function scoreLine(t){
 }
 
 /* ---------------- TASKS ---------------- */
-/* Your running list, private to you. Each top-level group is a card (Inbox
+/* Your running list, private to you. Each top-level group is a card (General
    holds tasks with no group). Pinned gathers what you starred plus anything
    due by tomorrow, unless you unpinned it; pinned tasks stay in their card too. */
 var GROUP_COLORS=["#17876a","#2c9bb3","#2f6fd0","#6a5fd6","#9a6bd1","#d0558f","#c25540","#d4703a","#c79a1e","#6f7a74"];
@@ -1993,10 +2010,17 @@ function tasksView(){
   if(!tk.booted){tk.booted=true;setTimeout(function(){var b=document.querySelector(".tk.boot");if(b)b.classList.remove("boot");},1000);}
   page.appendChild(tasksHead(me));
   page.appendChild(pinnedStrip(me));
-  var grid=el("div","tk-cards"),i=0;
-  var inbox=tasks[me].items.filter(function(t){return t.group===""&&!t.done;});
-  if(inbox.length){var ib=inboxCard(me,inbox);ib.style.setProperty("--i",i++);grid.appendChild(ib);}
-  childGroups(me,"").forEach(function(g){var c=groupCard(me,g);c.style.setProperty("--i",i++);grid.appendChild(c);});
+  var n=cardCols(),grid=el("div","tk-cards"),cols=[],hs=[],i=0;
+  tkCols=n;
+  grid.style.setProperty("--cols",n);
+  for(var k=0;k<n;k++){cols.push(el("div","tk-col"));hs.push(0);grid.appendChild(cols[k]);}
+  function place(card,h){
+    var at=hs.indexOf(Math.min.apply(null,hs));
+    card.style.setProperty("--i",i++);cols[at].appendChild(card);hs[at]+=h+16;
+  }
+  var loose=tasks[me].items.filter(function(t){return t.group===""&&!t.done;});
+  place(inboxCard(me,loose),50+(loose.length+1)*39);
+  childGroups(me,"").forEach(function(g){place(groupCard(me,g),cardHeight(me,g));});
   var ng=el("button","gcard newcard");ng.innerHTML=ICON.plus;ng.appendChild(el("span",null,"New group"));
   ng.style.setProperty("--i",i);
   ng.onclick=function(){
@@ -2005,7 +2029,7 @@ function tasksView(){
     var g={id:newId(),name:"",parent:"",collapsed:false,color:c};
     tasks[me].groups.push(g);tk.editing=g.id;markTasksDirty(me);render();
   };
-  grid.appendChild(ng);
+  place(ng,54);
   page.appendChild(grid);
   page.appendChild(doneTodayBlock(me));
   var f=frag();f.appendChild(page);
@@ -2013,6 +2037,25 @@ function tasksView(){
   if(tk.editing)setTimeout(function(){var n=document.getElementById("grp-name-"+tk.editing);if(n&&document.activeElement!==n){n.focus();n.select();}},0);
   return f;
 }
+
+/* How many card columns fit, and a card's rough height, so cards can be
+   dealt to the shortest column instead of CSS columns' top-to-bottom fill. */
+function cardCols(){
+  var w=document.getElementById("view");w=w?w.clientWidth:window.innerWidth;
+  if(w){var cs=getComputedStyle(document.getElementById("view"));w-=parseFloat(cs.paddingLeft)+parseFloat(cs.paddingRight);}
+  return Math.max(1,Math.min(3,Math.floor((w+16)/336)));
+}
+function cardHeight(me,g){
+  if(g.collapsed)return 50;
+  var ids=subtreeIds(me,g.id),set={};ids.forEach(function(x){set[x]=1;});
+  var open=tasks[me].items.filter(function(t){return!t.done&&set[t.group];}).length;
+  return 50+(open+1)*39+(ids.length-1)*80;
+}
+var tkCols=0;
+window.addEventListener("resize",function(){
+  if(state.view!=="tasks")return;
+  if(cardCols()!==tkCols)softRender();
+});
 
 function tasksHead(me){
   var h=el("div","tk-head");
@@ -2052,7 +2095,7 @@ function quickAdd(me){
   var box=el("label","tk-add");
   var plus=el("span","tk-plus");plus.innerHTML=ICON.plus;box.appendChild(plus);
   var w=el("span","tk-addw"),mir=el("span","tk-mirror"),inp=document.createElement("input");
-  inp.id="tk-quick";inp.placeholder="Add a task";inp.autocomplete="off";inp.setAttribute("aria-label","Add a task");
+  inp.id="tk-quick";inp.placeholder="Add a task · #group files it, fri or tmrw dates it";inp.autocomplete="off";inp.setAttribute("aria-label","Add a task");
   inp.setAttribute("enterkeyhint","done");inp.value=tk.draft;
   w.appendChild(mir);w.appendChild(inp);box.appendChild(w);
   var chips=el("span","tk-chips");box.appendChild(chips);
@@ -2150,7 +2193,7 @@ function pinRow(me,t,i){
   };
   r.appendChild(c);
   var tx=el("span","tp-t",t.text);
-  var g=topGroup(me,t.group);tx.title=(g?g.name:"Inbox");
+  var g=topGroup(me,t.group);tx.title=(g?g.name:"General");
   r.appendChild(tx);
   if(t.due){var di=dueInfo(t.due);r.appendChild(el("span","due "+di.cls,di.label));}
   var x=el("button","tp-x");x.innerHTML=ICON.x;x.title="Unpin";x.setAttribute("aria-label","Unpin "+t.text);
@@ -2166,7 +2209,7 @@ function cardShell(me,cls,color){
 }
 function inboxCard(me,list){
   var c=cardShell(me,"inbox","var(--ink-3)");
-  var h=el("div","gc-h");h.appendChild(el("h3","gc-name","Inbox"));h.appendChild(el("span","gc-n",String(list.length)));
+  var h=el("div","gc-h");h.appendChild(el("h3","gc-name","General"));if(list.length)h.appendChild(el("span","gc-n",String(list.length)));
   c.appendChild(h);
   var ul=el("div","rems");
   list.forEach(function(t){ul.appendChild(remRow(me,t,true));});
