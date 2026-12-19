@@ -5,6 +5,11 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="description" content="Plan the next day, score every 5 minutes of your day as signal or noise, and track the ratio over time.">
 <meta name="color-scheme" content="light dark">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Signal">
+<meta name="theme-color" content="#fcfcfb" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#1a1a19" media="(prefers-color-scheme: dark)">
 <style>
 :root{color-scheme:light dark;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
 body{margin:0;font:14px system-ui,sans-serif;background:#fcfcfb}
@@ -24,6 +29,8 @@ img{max-width:100%}
   --sig-soft:#e4f0ec;--noi-soft:#f9e8e3;--na-soft:#eceeeb;
   --shadow:0 1px 2px rgba(20,24,22,.05),0 10px 26px -16px rgba(20,24,22,.32);
   color-scheme:light;
+  --glass:rgba(255,255,255,.58);--glass-edge:rgba(255,255,255,.75);--glass-hi:rgba(255,255,255,.95);--glass-lo:rgba(20,24,22,.07);--glass-lens:rgba(20,24,22,.075);
+  --glass-shadow:0 12px 32px -12px rgba(20,24,22,.28),0 2px 8px rgba(20,24,22,.06);
   --f-disp:"Instrument Sans",ui-sans-serif,system-ui,sans-serif;
   --f-body:"Public Sans",ui-sans-serif,system-ui,-apple-system,sans-serif;
   --f-mono:"JetBrains Mono",ui-monospace,SFMono-Regular,Menlo,monospace;
@@ -36,6 +43,8 @@ img{max-width:100%}
   --sig-soft:#16302a;--noi-soft:#3a2420;--na-soft:#2b2e2c;
   --shadow:0 1px 2px rgba(0,0,0,.4),0 10px 26px -16px rgba(0,0,0,.8);
   color-scheme:dark;
+  --glass:rgba(44,46,44,.55);--glass-edge:rgba(255,255,255,.13);--glass-hi:rgba(255,255,255,.22);--glass-lo:rgba(0,0,0,.25);--glass-lens:rgba(255,255,255,.11);
+  --glass-shadow:0 14px 34px -12px rgba(0,0,0,.7),0 2px 8px rgba(0,0,0,.3);
 }}
 :root[data-theme="dark"]{
   --bg:#1a1a19;--panel:#222422;--panel-2:#2a2c2a;--line:#333633;--line-2:#454945;
@@ -45,6 +54,8 @@ img{max-width:100%}
   --sig-soft:#16302a;--noi-soft:#3a2420;--na-soft:#2b2e2c;
   --shadow:0 1px 2px rgba(0,0,0,.4),0 10px 26px -16px rgba(0,0,0,.8);
   color-scheme:dark;
+  --glass:rgba(44,46,44,.55);--glass-edge:rgba(255,255,255,.13);--glass-hi:rgba(255,255,255,.22);--glass-lo:rgba(0,0,0,.25);--glass-lens:rgba(255,255,255,.11);
+  --glass-shadow:0 14px 34px -12px rgba(0,0,0,.7),0 2px 8px rgba(0,0,0,.3);
 }
 html,body{height:100%}
 body{margin:0;background:var(--bg);color:var(--ink);font-family:var(--f-body);font-size:15px;line-height:1.5;-webkit-font-smoothing:antialiased}
@@ -347,6 +358,73 @@ h3.gc-name{margin:0;cursor:default}
 .rem.fresh{animation:tk-fresh 1.4s var(--ease);border-radius:6px}
 @media (prefers-reduced-motion:reduce){.tk *,.tk.boot *{animation:none!important;transition:none!important}}
 @media (max-width:640px){.tk-title{gap:12px}.tk-title h2{font-size:24px}.dr-tx{display:none}.dayring{padding-right:4px}.tk-add{flex-basis:100%;max-width:none}}
+
+/* ---- analysis: history ---- */
+.histsec{margin-top:24px;border-top:1px solid var(--line);padding-top:6px}
+.histsec>summary{list-style:none;display:flex;align-items:baseline;gap:8px;cursor:pointer;padding:12px 4px;margin:0 -4px;border-radius:8px;user-select:none}
+.histsec>summary::-webkit-details-marker{display:none}
+.histsec>summary h3{font-size:17px;font-weight:600}
+.histsec>summary .n{font-family:var(--f-mono);font-size:11.5px;color:var(--ink-3)}
+.histsec>summary .td-cv{align-self:center;width:14px;height:14px;color:var(--ink-3);transform:rotate(-90deg);transition:transform .2s cubic-bezier(.2,.7,.2,1)}
+.histsec>summary .td-cv svg{width:100%;height:100%;fill:none;stroke:currentColor;stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round}
+.histsec[open]>summary .td-cv{transform:none}
+.histsec>summary:hover h3{color:var(--ink-2)}
+.histbody{display:flex;flex-direction:column;gap:12px;padding-top:4px}
+.fcols{margin-bottom:16px}
+
+/* ---- phone: who switch (hidden on wide screens) ---- */
+.whoseg-wrap{display:none}
+.whoseg{position:relative;display:grid;grid-template-columns:1fr 1fr;padding:4px;border-radius:999px;background:var(--glass);-webkit-backdrop-filter:blur(18px) saturate(1.8);backdrop-filter:blur(18px) saturate(1.8);border:1px solid var(--glass-edge);box-shadow:inset 0 1px 0 var(--glass-hi),inset 0 -1px 0 var(--glass-lo),var(--glass-shadow)}
+.ws-thumb{position:absolute;top:4px;bottom:4px;left:4px;width:calc(50% - 4px);border-radius:999px;background:var(--panel);box-shadow:0 1px 2px rgba(20,24,22,.12),0 4px 12px -4px rgba(20,24,22,.2),inset 0 1px 0 var(--glass-hi);transition:transform .42s cubic-bezier(.34,1.3,.5,1)}
+.whoseg[data-show="them"] .ws-thumb{transform:translateX(100%)}
+.ws{position:relative;z-index:1;display:flex;align-items:center;justify-content:center;gap:7px;min-width:0;height:40px;border:0;background:none;border-radius:999px;padding:0 12px;font-size:15px;font-weight:500;color:var(--ink-2);cursor:pointer;touch-action:manipulation;transition:color .2s}
+.ws[aria-selected="true"]{color:var(--ink);font-weight:600}
+.ws-n{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.ws-p{font-family:var(--f-mono);font-size:12px;font-weight:500;font-variant-numeric:tabular-nums;opacity:.9}
+.ws:active{transform:scale(.97)}
+
+/* ---- phone: floating glass tab bar ---- */
+.tabbar{display:none}
+@media (max-width:700px){
+  html{-webkit-tap-highlight-color:transparent}
+  button,a,summary,.tb{touch-action:manipulation}
+  input,select,textarea{font-size:16px!important}
+  .tk-mirror{font-size:16px}
+  .topbar{background:color-mix(in srgb,var(--bg) 70%,transparent);-webkit-backdrop-filter:blur(20px) saturate(1.8);backdrop-filter:blur(20px) saturate(1.8);border-bottom-color:color-mix(in srgb,var(--line) 70%,transparent)}
+  .topbar .bar{padding-block:10px}
+  .brand h1{font-size:17px}
+  .topbar .tabs{display:none}
+  main{padding-block:16px calc(112px + env(safe-area-inset-bottom,0px))}
+  .tabbar{position:fixed;z-index:35;left:50%;bottom:calc(10px + env(safe-area-inset-bottom,0px));transform:translateX(-50%);display:flex;padding:5px;border-radius:32px;
+    background:var(--glass);-webkit-backdrop-filter:blur(22px) saturate(1.9);backdrop-filter:blur(22px) saturate(1.9);
+    border:1px solid var(--glass-edge);
+    box-shadow:inset 0 1px 0 var(--glass-hi),inset 0 -1px 0 var(--glass-lo),inset 0 0 12px -4px var(--glass-hi),var(--glass-shadow);
+    transition:transform .35s cubic-bezier(.2,.7,.2,1),opacity .25s;user-select:none;-webkit-user-select:none}
+  .tabbar[hidden]{display:none}
+  body:has(.selbar) .tabbar,body:has(.areamenu.sheet) .tabbar{transform:translate(-50%,160%);opacity:0;pointer-events:none}
+  .tb-lens{position:absolute;top:5px;left:5px;width:78px;height:54px;border-radius:27px;background:var(--glass-lens);box-shadow:inset 0 1px 0 var(--glass-hi),inset 0 -1px 0 var(--glass-lo);transform:translateX(calc(var(--idx,0) * 78px));transition:transform .45s cubic-bezier(.34,1.25,.5,1)}
+  .tb{position:relative;width:78px;height:54px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;border:0;background:none;padding:0;border-radius:27px;color:var(--ink-2);cursor:pointer;transition:color .2s,transform .15s}
+  .tb svg{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
+  .tb svg .fill{fill:currentColor;stroke:none;opacity:.35}
+  .tb[aria-current="page"]{color:var(--ink)}
+  .tb[aria-current="page"] svg{stroke-width:2.1}
+  .tb[aria-current="page"] svg .fill{opacity:1}
+  .tb:active{transform:scale(.92)}
+  .tb-l{font-size:10.5px;font-weight:600;letter-spacing:.01em}
+  .tb-badge:empty{display:none}
+  .tb-badge{position:absolute;top:5px;left:calc(50% + 7px);min-width:16px;height:16px;border-radius:8px;padding:0 4px;background:var(--noise);color:#fff;font-size:10px;font-weight:700;line-height:16px;text-align:center}
+  .toast{bottom:calc(88px + env(safe-area-inset-bottom,0px))}
+  body:has(.selbar) .toast{bottom:calc(20px + env(safe-area-inset-bottom,0px))}
+
+  .whoseg-wrap{display:block;position:sticky;top:calc(env(safe-area-inset-top,0px) + var(--tbh,52px) + 8px);z-index:15;margin:0 0 14px}
+  .panes[data-show="me"]>.pane:nth-child(2),.panes[data-show="them"]>.pane:nth-child(1){display:none}
+  .panes[data-show]>.pane{animation:ws-in .28s cubic-bezier(.2,.7,.2,1)}
+  .histsec>summary{padding-block:14px}
+  main h2{font-size:24px}
+}
+@keyframes ws-in{from{opacity:.4;transform:translateY(4px)}}
+@media (prefers-reduced-transparency:reduce){.tabbar,.whoseg,.topbar{background:var(--panel)!important;-webkit-backdrop-filter:none!important;backdrop-filter:none!important}}
+@media (prefers-reduced-motion:reduce){.tb-lens,.ws-thumb,.tabbar{transition:none}.panes[data-show]>.pane{animation:none}}
 /* ---- undo toast ---- */
 .toast{position:fixed;left:50%;bottom:calc(20px + env(safe-area-inset-bottom,0px));transform:translate(-50%,12px);opacity:0;pointer-events:none;z-index:50;display:flex;align-items:center;gap:12px;background:var(--ink);color:var(--bg);border-radius:10px;padding:9px 14px;font-size:13.5px;box-shadow:var(--shadow);transition:opacity .18s,transform .18s;max-width:calc(100vw - 32px)}
 .toast.show{opacity:1;transform:translate(-50%,0);pointer-events:auto}
@@ -637,6 +715,7 @@ th{color:var(--ink-3);font-weight:500;font-size:10.5px;letter-spacing:.07em;text
   </div>
 </header>
 <main class="wrap" id="view"></main>
+<nav class="tabbar" id="tabbar" aria-label="Sections" hidden></nav>
 
 <script>
 (function(){
@@ -1312,12 +1391,12 @@ function render(){
   v.innerHTML="";
   if(!state.me){v.appendChild(authView());return;}
   if(!entriesLoaded&&!hasCache){v.appendChild(loadingView());return;}
-  if(state.view==="friends")v.appendChild(friendsView());
-  else if(state.view==="settings")v.appendChild(settingsView());
+  if(state.view==="settings")v.appendChild(settingsView());
   else if(state.view==="tasks")v.appendChild(tasksView());
   else if(state.view==="score")v.appendChild(scoreView());
-  else if(state.view==="history")v.appendChild(historyView());
   else v.appendChild(analysisView());
+  var tb=document.querySelector(".topbar");
+  if(tb)document.documentElement.style.setProperty("--tbh",tb.offsetHeight+"px");
 }
 
 function renderWho(){
@@ -1332,7 +1411,7 @@ function renderWho(){
     w.appendChild(vsPicker(friends));
   }else{
     var b=el("button","pill","+ Add a friend");
-    b.onclick=function(){state.view="friends";render();};
+    b.onclick=function(){goFriends();};
     w.appendChild(b);
   }
 }
@@ -1390,7 +1469,7 @@ function vsPicker(friends,inline){
       menu.appendChild(o);
     });
     var add=el("button","vs-add","+ Add a friend");add.setAttribute("role","menuitem");
-    add.onclick=function(){close(false);state.view="friends";render();};
+    add.onclick=function(){close(false);goFriends();};
     menu.appendChild(add);
     box.appendChild(menu);
     b.setAttribute("aria-expanded","true");
@@ -1430,17 +1509,65 @@ function friendSwitcher(place){
   return w;
 }
 
+var SECTIONS=[["score","Score hours","Score"],["tasks","Tasks","Tasks"],["analysis","Analysis","Analysis"],["settings","Settings","Settings"]];
+var TAB_ICON={
+  score:'<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8.6"/><path class="fill" d="M12 3.4A8.6 8.6 0 0 1 20.6 12H12z"/></svg>',
+  tasks:'<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3.8 6.6l1.7 1.7 3-3M3.8 12.6l1.7 1.7 3-3M3.8 18.6l1.7 1.7 3-3M12 7h8.2M12 13h8.2M12 19h8.2"/></svg>',
+  analysis:'<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 19.5v-6M10 19.5V5M15 19.5V10M20 19.5V7.5"/></svg>',
+  settings:'<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7.5h8.5M17.5 7.5H20M4 16.5h2.5M11.5 16.5H20"/><circle cx="15" cy="7.5" r="2.4"/><circle cx="9" cy="16.5" r="2.4"/></svg>'
+};
+/* Older links and buttons still ask for these: they now live inside others. */
+function sectionOf(v){return v==="history"?"analysis":v==="friends"?"settings":v;}
+function goSection(v,scroll){
+  v=sectionOf(v);
+  var same=state.view===v;
+  state.view=v;
+  if(same){window.scrollTo({top:0,behavior:"smooth"});return;}
+  render();
+  if(scroll!==false)window.scrollTo(0,0);
+  if(v==="settings")pull();
+}
+function goFriends(){goSection("settings");}
 function renderTabs(){
+  state.view=sectionOf(state.view);
   var t=document.getElementById("tabs");t.innerHTML="";
+  renderTabbar();
   if(!state.me)return;
   var asks=(account.incoming||[]).length;
-  [["score","Score hours"],["tasks","Tasks"],["history","History"],["analysis","Analysis"],["friends","Friends"],["settings","Settings"]].forEach(function(p){
+  SECTIONS.forEach(function(p){
     var b=el("button","tab",p[1]);
-    if(p[0]==="friends"&&asks){var n=el("span","badge",String(asks));n.setAttribute("aria-label",asks+" friend request"+(asks===1?"":"s"));b.appendChild(n);}
+    if(p[0]==="settings"&&asks){var n=el("span","badge",String(asks));n.setAttribute("aria-label",asks+" friend request"+(asks===1?"":"s"));b.appendChild(n);}
     b.setAttribute("role","tab");
     b.setAttribute("aria-selected",String(state.view===p[0]));
-    b.onclick=function(){state.view=p[0];render();if(p[0]==="friends")pull();};
+    b.onclick=function(){goSection(p[0]);};
     t.appendChild(b);
+  });
+}
+/* Phones: the same sections as a floating glass bar at the bottom. Built
+   once and updated, so the selection lens can slide between tabs. */
+function renderTabbar(){
+  var bar=document.getElementById("tabbar");if(!bar)return;
+  bar.hidden=!state.me;
+  if(!state.me)return;
+  if(!bar.firstChild){
+    bar.appendChild(el("span","tb-lens"));
+    SECTIONS.forEach(function(p){
+      var b=el("button","tb");b.dataset.v=p[0];
+      b.innerHTML=TAB_ICON[p[0]];
+      b.appendChild(el("span","tb-l",p[2]));
+      b.appendChild(el("span","tb-badge"));
+      b.onclick=function(){goSection(p[0]);};
+      bar.appendChild(b);
+    });
+  }
+  var asks=(account.incoming||[]).length;
+  [].forEach.call(bar.querySelectorAll(".tb"),function(b,i){
+    var on=b.dataset.v===state.view;
+    if(on)bar.style.setProperty("--idx",i);
+    b.setAttribute("aria-current",on?"page":"false");
+    var bd=b.querySelector(".tb-badge");
+    bd.textContent=b.dataset.v==="settings"&&asks?String(asks):"";
+    if(bd.textContent)bd.setAttribute("aria-label",asks+" friend request"+(asks===1?"":"s"));
   });
 }
 
@@ -1606,7 +1733,7 @@ function comparePane(){
   var has=(account.friends||[]).length;
   body.appendChild(el("h3",null,has?"Compare with a friend":"Add a friend to compare"));
   body.appendChild(el("p",null,has?"Pick who goes on this side from the menu at the top.":"Send a friend request by username. Once they accept, their day shows up here next to yours."));
-  if(!has){var b=el("button","ghost","Find a friend");b.onclick=function(){state.view="friends";render();};body.appendChild(b);}
+  if(!has){var b=el("button","ghost","Find a friend");b.onclick=function(){goFriends();};body.appendChild(b);}
   pane.appendChild(body);
   return pane;
 }
@@ -1639,14 +1766,7 @@ function personRow(name,actions){
 }
 function btn(cls,text,fn){var b=el("button",cls,text);b.onclick=fn;return b;}
 
-function friendsView(){
-  var f=frag();
-  var head=el("div","spread");head.style.marginBottom="14px";
-  var h=el("div");
-  h.appendChild(el("div","eyebrow","Signed in as "+state.me));
-  h.appendChild(el("h2",null,"Friends"));
-  head.appendChild(h);
-  f.appendChild(head);
+function friendsSection(){
   var cols=el("div","fcols");
 
   var c1=el("div","card");
@@ -1703,8 +1823,7 @@ function friendsView(){
     c2.appendChild(personRow(n,acts));
   });
   cols.appendChild(c2);
-  f.appendChild(cols);
-  return f;
+  return cols;
 }
 
 function settingsView(){
@@ -1713,6 +1832,7 @@ function settingsView(){
   head.appendChild(el("div","eyebrow","Signed in as "+state.me));
   head.appendChild(el("h2",null,"Settings"));
   f.appendChild(head);
+  f.appendChild(friendsSection());
   f.appendChild(dayCard());
   f.appendChild(exportCard());
   f.appendChild(accountCard());
@@ -1833,7 +1953,7 @@ var dayMsg="";
 function dayCard(){
   var c=el("div","card");
   c.appendChild(el("h3",null,"Your day"));
-  c.appendChild(el("div","note","The hours each day covers on Score hours, History and Analysis, and when today switches over. Changing it never changes anything you've scored."));
+  c.appendChild(el("div","note","The hours each day covers on Score hours and Analysis, and when today switches over. Changing it never changes anything you've scored."));
   var row=el("div","dayrange");
   function pick(label,val,id){
     var w=el("label","daypick");
@@ -2110,7 +2230,7 @@ function quickAdd(me){
   var box=el("label","tk-add");
   var plus=el("span","tk-plus");plus.innerHTML=ICON.plus;box.appendChild(plus);
   var w=el("span","tk-addw"),mir=el("span","tk-mirror"),inp=document.createElement("input");
-  inp.id="tk-quick";inp.placeholder="Add a task · #group files it, fri or tmrw dates it";inp.autocomplete="off";inp.setAttribute("aria-label","Add a task");
+  inp.id="tk-quick";inp.placeholder=matchMedia("(max-width:700px)").matches?"Add a task · #group · fri":"Add a task · #group files it, fri or tmrw dates it";inp.autocomplete="off";inp.setAttribute("aria-label","Add a task");
   inp.setAttribute("enterkeyhint","done");inp.value=tk.draft;
   w.appendChild(mir);w.appendChild(inp);box.appendChild(w);
   var chips=el("span","tk-chips");box.appendChild(chips);
@@ -2824,10 +2944,44 @@ function scoreView(){
   f.appendChild(head);
   f.appendChild(dateNav("scoreDate",render));
   var panes=el("div","panes");
+  if(PEOPLE.length>1){
+    if(state.scoreWho!=="them")state.scoreWho="me";
+    panes.dataset.show=state.scoreWho;
+    f.appendChild(whoSwitch(panes));
+  }
   PEOPLE.forEach(function(p){panes.appendChild(scorePane(p));});
   if(PEOPLE.length<2)panes.appendChild(comparePane());
   f.appendChild(panes);
   return f;
+}
+
+/* On a phone the two days don't fit side by side: this pins under the top
+   bar and flips between yours and your friend's, each with its score. */
+function whoSwitch(panes){
+  var wrap=el("div","whoseg-wrap");
+  var seg=el("div","whoseg");seg.setAttribute("role","tablist");seg.setAttribute("aria-label","Whose day");
+  seg.dataset.show=state.scoreWho;
+  seg.appendChild(el("span","ws-thumb"));
+  PEOPLE.forEach(function(p,i){
+    var key=i===0?"me":"them";
+    var b=el("button","ws");b.setAttribute("role","tab");
+    b.setAttribute("aria-selected",String(state.scoreWho===key));
+    var d=el("span","dot");d.style.background=p.c;b.appendChild(d);
+    b.appendChild(el("span","ws-n",i===0?"You":p.n));
+    var pv=pct(dayTally(state.scoreDate,p.k));
+    var sc=el("span","ws-p",pv===null?"—":pv+"%");if(pv!==null)sc.style.color=pctColor(pv);
+    b.appendChild(sc);
+    b.onclick=function(){
+      if(state.scoreWho===key)return;
+      state.scoreWho=key;panes.dataset.show=key;seg.dataset.show=key;
+      [].forEach.call(seg.querySelectorAll(".ws"),function(x,j){x.setAttribute("aria-selected",String(j===i));});
+      var top=wrap.getBoundingClientRect().top;
+      if(top<0||panes.getBoundingClientRect().top<0)window.scrollTo({top:window.scrollY+panes.getBoundingClientRect().top-wrap.offsetHeight-(parseFloat(getComputedStyle(document.documentElement).getPropertyValue("--tbh"))||0)-12});
+    };
+    seg.appendChild(b);
+  });
+  wrap.appendChild(seg);
+  return wrap;
 }
 
 function scorePane(p){
@@ -3433,17 +3587,19 @@ function allDates(){
   return Object.keys(set).sort().reverse();
 }
 
-function historyView(){
-  var f=frag();
+var histOpen=false;
+function historySection(){
   var dates=allDates();
-  var head=el("div","spread");head.style.marginBottom="14px";
-  var h=el("div");
-  h.appendChild(el("div","eyebrow",dates.length+" day"+(dates.length===1?"":"s")+" on record"));
-  h.appendChild(el("h2",null,"History"));
-  head.appendChild(h);
-  head.appendChild(legendRow());
-  f.appendChild(head);
-  if(!dates.length){f.appendChild(el("div","empty","Nothing logged yet. Score a day and it shows up here."));return f;}
+  var box=document.createElement("details");box.className="histsec";box.open=histOpen;
+  box.ontoggle=function(){histOpen=box.open;};
+  var sum=document.createElement("summary");
+  var cv=el("span","td-cv");cv.innerHTML=ICON.chev;sum.appendChild(cv);
+  sum.appendChild(el("h3",null,"History"));
+  sum.appendChild(el("span","n",dates.length+" day"+(dates.length===1?"":"s")));
+  box.appendChild(sum);
+  var f=el("div","histbody");box.appendChild(f);
+  if(!dates.length){f.appendChild(el("div","empty","Nothing logged yet. Score a day and it shows up here."));return box;}
+  f.appendChild(legendRow());
   var list=el("div","hist");
   dates.forEach(function(date,i){
     var row=document.createElement("details");
@@ -3488,7 +3644,7 @@ function historyView(){
     list.appendChild(row);
   });
   f.appendChild(list);
-  return f;
+  return box;
 }
 
 /* ---------------- ANALYSIS ---------------- */
@@ -3543,12 +3699,14 @@ function analysisView(){
   f.appendChild(tiles(series,dates));
   if(!dates.length||!Object.keys(entries).length){
     f.appendChild(el("div","empty","Score a few days and the charts fill in."));
+    f.appendChild(historySection());
     return f;
   }
   f.appendChild(pctChart(series,dates));
   f.appendChild(hoursChart(series,dates));
   f.appendChild(areasCard(dates));
   f.appendChild(heatCard(series,dates));
+  f.appendChild(historySection());
   return f;
 }
 
