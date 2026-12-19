@@ -504,6 +504,8 @@ export async function onRequest({ request, env, params }) {
 
   if (route === "register" && method === "POST") return register(request, env);
   if (route === "login" && method === "POST") return login(request, env);
+  // Where the Claude connector lives (a Pages variable), for the Settings card.
+  if (route === "connector" && method === "GET") return json({ url: env.CONNECTOR_URL || "" });
   if (route === "logout" && method === "POST") return json({ ok: true }, 200, { "set-cookie": sessionCookie("", 0) });
 
   const me = await currentUser(request, env);
