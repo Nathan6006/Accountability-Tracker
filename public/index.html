@@ -412,6 +412,11 @@ h3.gc-name{margin:0;cursor:default}
   .tb[aria-current="page"] svg{stroke-width:2.1}
   .tb[aria-current="page"] svg .fill{opacity:1}
   .tb:active{transform:scale(.92)}
+  .tabbar{touch-action:none}
+  .tabbar.dragging .tb-lens{transition:none;transform:translateX(var(--lx,0px)) scale(1.1,1.06)}
+  .tabbar.dragging .tb{transform:none}
+  .tabbar.dragging .tb[aria-current="page"]{color:var(--ink-2)}
+  .tabbar.dragging .tb.hov{color:var(--ink)}
   .tb-l{font-size:10.5px;font-weight:600;letter-spacing:.01em}
   .tb-badge:empty{display:none}
   .tb-badge{position:absolute;top:5px;left:calc(50% + 7px);min-width:16px;height:16px;border-radius:8px;padding:0 4px;background:var(--noise);color:#fff;font-size:10px;font-weight:700;line-height:16px;text-align:center}
@@ -1665,6 +1670,48 @@ document.addEventListener("keydown",function(ev){
 });
 /* Phones: the same sections as a floating glass bar at the bottom. Built
    once and updated, so the selection lens can slide between tabs. */
+/* Slide a finger along the bar: the lens follows it, and the section only
+   changes when you let go (on the tab under your finger). */
+function tabbarDrag(bar){
+  var tabs=[].slice.call(bar.querySelectorAll(".tb")),d=null,skip=false;
+  function idxAt(x){var best=0,bd=1e9;tabs.forEach(function(b,i){var r=b.getBoundingClientRect(),dd=Math.abs(x-(r.left+r.width/2));if(dd<bd){bd=dd;best=i;}});return best;}
+  function place(x){
+    var r0=tabs[0].getBoundingClientRect(),rn=tabs[tabs.length-1].getBoundingClientRect();
+    var left=Math.max(r0.left,Math.min(rn.left,x-r0.width/2))-r0.left;
+    bar.style.setProperty("--lx",left+"px");
+    var i=idxAt(x);
+    tabs.forEach(function(b,j){b.classList.toggle("hov",j===i);});
+    return i;
+  }
+  bar.addEventListener("pointerdown",function(e){if(e.pointerType==="mouse")return;d={id:e.pointerId,x0:e.clientX,moved:false,i:null};});
+  bar.addEventListener("pointermove",function(e){
+    if(!d||e.pointerId!==d.id)return;
+    if(!d.moved){
+      if(Math.abs(e.clientX-d.x0)<8)return;
+      d.moved=true;
+      try{bar.setPointerCapture(e.pointerId);}catch(x){}
+      bar.classList.add("dragging");
+    }
+    d.i=place(e.clientX);
+  });
+  function end(e){
+    if(!d||e.pointerId!==d.id)return;
+    var was=d;d=null;
+    if(!was.moved)return;
+    skip=true;setTimeout(function(){skip=false;},350);
+    var v=e.type==="pointerup"&&was.i!=null?tabs[was.i].dataset.v:null;
+    if(v&&v!==state.view){var k=tabs.indexOf(tabs[was.i]);bar.style.setProperty("--idx",k);}
+    // Hand the lens back to its spring, from where the finger left it.
+    requestAnimationFrame(function(){
+      bar.classList.remove("dragging");
+      tabs.forEach(function(b){b.classList.remove("hov");});
+      if(v&&v!==state.view)goSection(v);
+    });
+  }
+  bar.addEventListener("pointerup",end);
+  bar.addEventListener("pointercancel",end);
+  bar.addEventListener("click",function(e){if(skip){e.stopPropagation();e.preventDefault();skip=false;}},true);
+}
 function renderTabbar(){
   var bar=document.getElementById("tabbar");if(!bar)return;
   bar.hidden=!state.me;
@@ -1679,6 +1726,7 @@ function renderTabbar(){
       b.onclick=function(){goSection(p[0]);};
       bar.appendChild(b);
     });
+    tabbarDrag(bar);
   }
   var asks=(account.incoming||[]).length;
   [].forEach.call(bar.querySelectorAll(".tb"),function(b,i){
@@ -2132,13 +2180,20 @@ function pushSupport(){
   if(!("serviceWorker" in navigator)||!("PushManager" in window)||!("Notification" in window))return ios&&!standalone?"homescreen":"no";
   return "ok";
 }
-function swReg(){return navigator.serviceWorker.register("/sw.js").then(function(){return navigator.serviceWorker.ready;});}
+/* Registered as soon as you're signed in, so tapping "Turn on" can ask for a
+   subscription straight away: Safari only allows that inside the tap itself. */
+var swRegistration=null,swPromise=null;
+function swReg(){
+  if(!swPromise)swPromise=navigator.serviceWorker.register("/sw.js").then(function(){return navigator.serviceWorker.ready;}).then(function(reg){swRegistration=reg;return reg;},function(e){swPromise=null;throw e;});
+  return swPromise;
+}
 function currentSub(){
   if(pushSupport()!=="ok")return Promise.resolve(null);
   return navigator.serviceWorker.getRegistration("/").then(function(r){return r?r.pushManager.getSubscription():null;},function(){return null;});
 }
 function loadPush(){
   push.asked=true;
+  if(pushSupport()==="ok")swReg().catch(function(){});
   currentSub().then(function(sub){
     push.sub=sub;
     return api("GET","push"+(sub?"?endpoint="+encodeURIComponent(sub.endpoint):"")).then(function(r){push.info=r;softRender();});
@@ -2157,20 +2212,26 @@ function pushSync(){
 }
 function b64urlBytes(s){var b=atob((s+"===".slice((s.length+3)%4)).replace(/-/g,"+").replace(/_/g,"/"));var a=new Uint8Array(b.length);for(var i=0;i<b.length;i++)a[i]=b.charCodeAt(i);return a;}
 function pushOn(){
-  push.busy=true;push.msg="";softRender();
-  Notification.requestPermission().then(function(p){
-    if(p!=="granted")throw "denied";
-    return swReg();
-  }).then(function(reg){
-    return reg.pushManager.getSubscription().then(function(s){return s||reg.pushManager.subscribe({userVisibleOnly:true,applicationServerKey:b64urlBytes(push.info.key)});});
-  }).then(function(sub){
-    push.sub=sub;
-    return api("POST","push",{action:"subscribe",sub:sub.toJSON()});
+  push.busy=true;push.msg="";
+  var key=b64urlBytes(push.info.key);
+  /* subscribe() asks for permission itself; call it before anything else
+     waits, while this still counts as part of the tap. */
+  var sub=swRegistration
+    ?swRegistration.pushManager.subscribe({userVisibleOnly:true,applicationServerKey:key})
+    :Notification.requestPermission().then(function(p){if(p!=="granted")throw new DOMException("denied","NotAllowedError");return swReg();})
+      .then(function(reg){return reg.pushManager.subscribe({userVisibleOnly:true,applicationServerKey:key});});
+  softRender();
+  sub.then(function(s){
+    push.sub=s;
+    return api("POST","push",{action:"subscribe",sub:s.toJSON()}).catch(function(e){throw new Error("server said "+e);});
   }).then(function(r){
     Object.assign(push.info,r);push.info.here=true;
-    return api("POST","push",{action:"test"});
+    return api("POST","push",{action:"test"}).catch(function(){});
   }).catch(function(e){
-    push.msg=e==="denied"?"Notifications are blocked for kyme. Allow them in your browser or phone settings, then try again.":"Couldn't turn notifications on. Try again.";
+    var why=e&&(e.name&&e.name!=="Error"?e.name+": ":"")+(e&&e.message||String(e));
+    if(Notification.permission==="denied")push.msg="Notifications are blocked for kyme. Allow them in your browser or phone settings, then try again.";
+    else if(/push service/i.test(why))push.msg="This browser's push service refused ("+why+"). In Brave, turn on \u201cUse Google services for push messaging\u201d in Settings › Privacy.";
+    else push.msg="Couldn't turn notifications on ("+why+"). Try again.";
   }).then(function(){push.busy=false;softRender();});
 }
 function pushOff(){
