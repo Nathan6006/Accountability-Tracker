@@ -20,6 +20,8 @@ import {
   getUser, getSocial, getPrefs, readDays, readTaskList, changeTaskList, checkLogin,
   nextDate, str,
 } from "../../shared/store.js";
+import { todayFor, daysBetween, viewSlots, tally, MINS } from "../../shared/days.js";
+import { runSchedule } from "../../shared/notify.js";
 
 /* ---------------- days ---------------- */
 
@@ -27,7 +29,6 @@ const QUIPS = [[90, "im fucking tuff as shit"], [80, "lowk mog"], [73, "pretty g
   [60, "moderately useless but recoverable"], [50, "pretty useless stop gooning"],
   [30, "useless and a chud"], [0, "chud w/ no purpose to exist"]];
 const quip = (p) => (p == null ? "" : (QUIPS.find((q) => p >= q[0]) || [0, ""])[1]);
-const MINS = Array.from({ length: 12 }, (_, i) => String(i * 5).padStart(2, "0"));
 const DOW = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
 const MON = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
 const ISO = /^\d{4}-\d{2}-\d{2}$/;
@@ -40,47 +41,8 @@ function clock(h, m) {
   const hh = h % 12 || 12;
   return `${hh}${m ? ":" + String(m).padStart(2, "0") : ""}${h < 12 ? "a" : "p"}`;
 }
-const hrs = (slots) => Math.round((slots / 12) * 100) / 100;
 const fmtH = (h) => `${Math.round(h * 10) / 10}h`;
 
-/* Today's date for this person: their clock, less the hours before their day
-   starts (a day running 5am to 5am is still "yesterday" at 2am). */
-function todayFor(prefs) {
-  const at = new Date(Date.now() - prefs.day.start * 36e5);
-  try {
-    return new Intl.DateTimeFormat("en-CA", { timeZone: prefs.tz || "UTC", year: "numeric", month: "2-digit", day: "2-digit" }).format(at);
-  } catch {
-    return at.toISOString().slice(0, 10);
-  }
-}
-function daysBetween(a, b) {
-  return Math.round((Date.parse(`${b}T00:00:00Z`) - Date.parse(`${a}T00:00:00Z`)) / 864e5);
-}
-
-/* The slots of day D as the app shows it: from the day's start hour, through
-   the end hour, which may fall on the next calendar date. */
-function viewSlots(days, date, prefs) {
-  const { start, end } = prefs.day;
-  const len = (end - start + 24) % 24 || 24;
-  const out = [];
-  for (let i = 0; i < len; i++) {
-    const h = (start + i) % 24;
-    const src = days[h >= start ? date : nextDate(date)];
-    for (const mm of MINS) {
-      const k = `${h}:${mm}`;
-      const v = src && src.hours && src.hours[k];
-      const seg = src && src.segs && src.segs[k];
-      out.push({ h, m: Number(mm), v: v === "s" || v === "n" ? v : "", area: (src && src.areas && src.areas[k]) || "", seg: seg || "", note: (seg && src.notes && src.notes[seg]) || "" });
-    }
-  }
-  return out;
-}
-function tally(slots) {
-  let s = 0, n = 0;
-  for (const x of slots) { if (x.v === "s") s++; else if (x.v === "n") n++; }
-  const p = s + n ? Math.round((100 * s) / (s + n)) : null;
-  return { s: hrs(s), n: hrs(n), p, total: hrs(slots.length) };
-}
 function blocksOf(slots) {
   const out = [];
   for (let i = 0; i < slots.length; i++) {
@@ -536,5 +498,9 @@ export default {
       refreshTokenIdleTTL: 60 * 86400,
     });
     return provider.fetch(request, env, ctx);
+  },
+  // Every 15 minutes: kyme's timed notifications (shared/notify.js).
+  async scheduled(event, env, ctx) {
+    ctx.waitUntil(runSchedule(env, event.scheduledTime).then((r) => console.log("schedule", JSON.stringify(r))));
   },
 };

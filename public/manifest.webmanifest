@@ -1,0 +1,9 @@
+{
+  "name": "kyme",
+  "short_name": "kyme",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "background_color": "#fcfcfb",
+  "theme_color": "#fcfcfb"
+}

@@ -2,10 +2,13 @@
   // The Claude connector. Reads the app's KV (LEDGER) and keeps OAuth state in OAUTH_KV.
   // Secret (wrangler secret put CONSENT_SECRET) signs the short sign-in cookie;
   // for wrangler dev put it in .dev.vars. The resource URL is the Worker's own /mcp.
+  // It also runs kyme's timed notifications every 15 minutes, which need the
+  // VAPID_PUBLIC and VAPID_PRIVATE secrets (the same ones the Pages project has).
   "name": "kyme-mcp",
   "main": "src/index.js",
   "compatibility_date": "2026-09-23",
   "compatibility_flags": ["nodejs_compat", "global_fetch_strictly_public"],
+  "triggers": { "crons": ["*/15 * * * *"] },
   "kv_namespaces": [
     { "binding": "LEDGER", "id": "19744ee724e144a99a0e0dfe0b0624f6" },
     { "binding": "OAUTH_KV", "id": "4a032f22c7d34198ba477fe7d5fa504f" }

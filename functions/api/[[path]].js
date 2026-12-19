@@ -39,12 +39,17 @@
  * Sessions are an HMAC-signed cookie (SESSION_SECRET, set with
  * `wrangler pages secret put SESSION_SECRET`); it never lives in this repo.
  * Passwords are PBKDF2-SHA256 with a per-user salt.
+ *
+ * Notifications (shared/notify.js): `GET push` and `POST push` manage this
+ * device's sign-up and the person's choices; `POST poke` nudges a friend. A
+ * friend request and a saved day can notify someone too.
  */
 
 import {
   USERNAME, str, b64, unb64, hashPassword, sameString, getUser, getSocial, getPrefs, hour, validTz,
   monthsOf, toMidnightDays, cleanReminders, cleanGroups, applyOps, keptOps,
 } from "../../shared/store.js";
+import { getPush, addDevice, removeDevice, setChoices, deliver, notifyRequest, notifyPoke, afterSave, TEXT } from "../../shared/notify.js";
 
 const MAX_BLOCKS = 80;
 const MAX_TEXT = 240;
@@ -218,7 +223,7 @@ async function changePassword(request, env, user) {
 const without = (list, name) => (list || []).filter((n) => n !== name);
 const withName = (list, name) => ((list || []).includes(name) ? list : [...(list || []), name].slice(0, MAX_FRIENDS));
 
-async function friends(request, env, me) {
+async function friends(request, env, me, waitUntil) {
   const body = await readBody(request);
   if (!body) return json({ error: "bad_json" }, 400);
   const action = body.action;
@@ -242,8 +247,10 @@ async function friends(request, env, me) {
     // They already asked you: asking back is the same as accepting.
     if (mine.incoming.includes(name)) link();
     else {
+      const fresh = !them.incoming.includes(me.username);
       mine.outgoing = withName(mine.outgoing, name);
       them.incoming = withName(them.incoming, me.username);
+      if (fresh) waitUntil(notifyRequest(env, name, me.username).catch(() => 0));
     }
   } else if (action === "accept") {
     if (!mine.incoming.includes(name)) return json({ error: "no_request" }, 400);
@@ -419,7 +426,7 @@ async function exportPerson(request, env, me) {
   });
 }
 
-async function writeLedger(request, env, me) {
+async function writeLedger(request, env, me, waitUntil) {
   const body = await readBody(request);
   if (!body) return json({ error: "bad_json" }, 400);
   const items = Array.isArray(body.entries) ? body.entries : [];
@@ -486,12 +493,60 @@ async function writeLedger(request, env, me) {
       JSON.stringify({ items: cleanReminders(list.items), groups: cleanGroups(list.groups), migrated: !!l.migrated, ...(l.general ? { general: true } : {}), areas: cleanAreaList(l.areas), ...(noise ? { noiseAreas: noise } : {}), ...(ops.length ? { ops } : {}), updatedAt: tasksAt }),
     );
   }
+  // A saved day may have put you ahead of a friend: tell them.
+  if (items.length) waitUntil(afterSave(env, me.username).catch(() => 0));
   return json({ ok: true, months: groups.size, lists: lists.length, ...(lists.length ? { tasksAt, merged } : {}) });
+}
+
+/* ---------------- notifications ---------------- */
+
+async function readPush(request, env, me) {
+  const rec = await getPush(env, me.username);
+  const endpoint = new URL(request.url).searchParams.get("endpoint") || "";
+  return json({
+    key: env.VAPID_PUBLIC || "",
+    kinds: rec.kinds, nudgeAt: rec.nudgeAt, morningAt: rec.morningAt,
+    devices: rec.subs.length,
+    here: !!endpoint && rec.subs.some((s) => s.endpoint === endpoint),
+  });
+}
+
+async function writePush(request, env, me) {
+  const body = await readBody(request);
+  if (!body) return json({ error: "bad_json" }, 400);
+  let rec;
+  if (body.action === "subscribe") {
+    rec = await addDevice(env, me.username, body.sub);
+    if (!rec) return json({ error: "bad_subscription" }, 400);
+  } else if (body.action === "unsubscribe") {
+    rec = await removeDevice(env, me.username, str(body.endpoint, 1000));
+  } else if (body.action === "settings") {
+    rec = await setChoices(env, me.username, body);
+  } else if (body.action === "test") {
+    const sent = await deliver(env, me.username, TEXT.test(), { tag: "test" });
+    return json({ ok: true, sent });
+  } else return json({ error: "bad_action" }, 400);
+  return json({ ok: true, kinds: rec.kinds, nudgeAt: rec.nudgeAt, morningAt: rec.morningAt, devices: rec.subs.length });
+}
+
+/* Poke a friend: at most once every 30 minutes per friend. */
+async function poke(request, env, me) {
+  const body = await readBody(request);
+  if (!body) return json({ error: "bad_json" }, 400);
+  const name = str(body.username, 40).trim().toLowerCase();
+  const social = await getSocial(env, me.username);
+  if (!social.friends.includes(name)) return json({ error: "not_friends" }, 403);
+  const key = `poked:${me.username}:${name}`;
+  if (await env.LEDGER.get(key)) return json({ error: "too_soon" }, 429);
+  const r = await notifyPoke(env, name, me.username);
+  if (r.sent) await env.LEDGER.put(key, "1", { expirationTtl: 1800 });
+  return json({ ok: true, ...r });
 }
 
 /* ---------------- routing ---------------- */
 
-export async function onRequest({ request, env, params }) {
+export async function onRequest({ request, env, params, waitUntil }) {
+  const later = (p) => (waitUntil ? waitUntil(p) : p);
   if (request.method === "OPTIONS") return new Response(null, { status: 204 });
   if (!env.LEDGER) return json({ error: "kv_unbound" }, 503);
   if (!env.SESSION_SECRET) return json({ error: "no_session_secret" }, 503);
@@ -516,9 +571,12 @@ export async function onRequest({ request, env, params }) {
   }
   if (route === "prefs" && method === "POST") return setPrefs(request, env, me);
   if (route === "password" && method === "POST") return changePassword(request, env, me);
-  if (route === "friends" && method === "POST") return friends(request, env, me);
+  if (route === "friends" && method === "POST") return friends(request, env, me, later);
   if (route === "ledger" && method === "GET") return readLedger(request, env, me);
-  if (route === "ledger" && method === "POST") return writeLedger(request, env, me);
+  if (route === "ledger" && method === "POST") return writeLedger(request, env, me, later);
+  if (route === "push" && method === "GET") return readPush(request, env, me);
+  if (route === "push" && method === "POST") return writePush(request, env, me);
+  if (route === "poke" && method === "POST") return poke(request, env, me);
   if (route === "export" && method === "GET") return exportPerson(request, env, me);
   return json({ error: "not_found" }, 404);
 }

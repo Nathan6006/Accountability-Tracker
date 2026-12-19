@@ -8,6 +8,7 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="kyme">
+<link rel="manifest" href="/manifest.webmanifest">
 <meta name="theme-color" content="#fcfcfb" media="(prefers-color-scheme: light)">
 <meta name="theme-color" content="#1a1a19" media="(prefers-color-scheme: dark)">
 <style>
@@ -469,6 +470,20 @@ h3.gc-name{margin:0;cursor:default}
 .duemenu,.swmenu{background:color-mix(in srgb,var(--panel) 72%,transparent);-webkit-backdrop-filter:blur(24px) saturate(1.8);backdrop-filter:blur(24px) saturate(1.8);border-color:var(--glass-edge);box-shadow:inset 0 1px 0 var(--glass-hi),var(--glass-shadow)}
 .toast{background:color-mix(in srgb,var(--ink) 82%,transparent);-webkit-backdrop-filter:blur(20px) saturate(1.6);backdrop-filter:blur(20px) saturate(1.6)}
 @media (prefers-reduced-transparency:reduce){.bar::before,.duemenu,.swmenu{background:var(--panel)!important;-webkit-backdrop-filter:none!important;backdrop-filter:none!important}.toast{background:var(--ink)}}
+.nt-actions{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px}
+.nt-actions .ghost{align-self:auto;border-style:solid}
+.nt-actions .ghost.on{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.nt-kinds{display:flex;flex-direction:column;margin-top:14px;border-top:1px solid var(--line)}
+.nt-kind{display:flex;align-items:center;gap:12px;padding:10px 0;border-bottom:1px solid var(--line);cursor:pointer}
+.nt-kind input[type=checkbox]{width:18px;height:18px;margin:0;flex:none;accent-color:var(--signal)}
+.nt-text{display:flex;flex-direction:column;gap:2px;flex:1;min-width:0}
+.nt-name{font-size:14px;font-weight:600;color:var(--ink)}
+.nt-sub{font-size:12.5px;color:var(--ink-3)}
+.nt-time{border:1px solid var(--line-2);background:var(--panel-2);border-radius:7px;padding:4px 6px;font:inherit;font-size:13px;color:var(--ink)}
+.nt-time:disabled{opacity:.45}
+.nt-foot{margin-top:10px;font-size:12.5px}
+.pane-right{display:flex;align-items:center;gap:10px}
+.ghost.poke{padding:4px 10px;font-size:12.5px;border-style:solid;align-self:auto}
 .conn-steps{margin:10px 0 0;padding-left:20px;font-size:14px;color:var(--ink-2);display:flex;flex-direction:column;gap:2px}
 .conn-url{display:flex;gap:8px;align-items:center;margin-top:12px}
 .conn-url code{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-family:var(--f-mono);font-size:13px;background:var(--panel-2);border:1px solid var(--line);border-radius:8px;padding:8px 10px;user-select:all}
@@ -1262,6 +1277,14 @@ function setNote(t){saveNote=t;var el=document.getElementById("saveflag");if(el)
 
 /* ---------------- boot ---------------- */
 function boot(){
+  var link=null;
+  if(/[?&]view=/.test(location.search)){
+    link=location.href;
+    try{var lv=new URL(link).searchParams.get("view");if(lv)localStorage.setItem("sl2.view",lv);}catch(e){}
+    history.replaceState(null,"",location.pathname);
+  }
+  if("serviceWorker" in navigator)navigator.serviceWorker.addEventListener("message",function(e){if(e.data&&e.data.kyme==="open")openFromLink(e.data.url);});
+  if(link)setTimeout(function(){openFromLink(link);},0);
   setPeople();
   if(state.me){loadLocal();state.view=savedView();state.ready=true;render();pull();return;}
   state.ready=true;render();
@@ -1321,6 +1344,7 @@ function takeMe(me){
   var tz="";try{tz=Intl.DateTimeFormat().resolvedOptions().timeZone||"";}catch(e){}
   if(tz&&me.tz!==tz&&!tzSent){tzSent=true;api("POST","prefs",{day:me.day,tz:tz}).then(function(){},function(){tzSent=false;});}
   applyRange(me.day.start,me.day.end);
+  pushSync();
   try{localStorage.setItem("sl2.account",JSON.stringify(me));}catch(e){}
   var had=state.friend;
   if(!state.friend&&me.friends.length)state.friend=me.friends[0];
@@ -1930,6 +1954,7 @@ function settingsView(){
   f.appendChild(head);
   f.appendChild(friendsSection());
   f.appendChild(dayCard());
+  var nc=notifyCard();if(nc)f.appendChild(nc);
   f.appendChild(exportCard());
   var cc=connectCard();if(cc)f.appendChild(cc);
   f.appendChild(accountCard());
@@ -2086,6 +2111,149 @@ function dayCard(){
     });
   };
   return c;
+}
+
+/* ---------------- notifications ----------------
+   Each device turns them on for itself (a push subscription, kept on the
+   server); which kinds to send and when are per account. The service worker
+   (/sw.js) shows them and opens the right view when one is tapped. */
+var push={info:null,asked:false,busy:false,msg:"",sub:null};
+var PUSH_KINDS=[
+  ["nudge","Score nudge","If today isn't scored by","nudgeAt"],
+  ["morning","Morning tasks","Overdue, due and pinned tasks at","morningAt"],
+  ["ahead","Friend pulls ahead","When a friend is at 67%+ and 25+ points ahead of you today"],
+  ["poke","Pokes","When a friend pokes you"],
+  ["request","Friend requests","When someone wants to add you"],
+  ["recap","Sunday recap","Your week and your friends', Sunday at 6pm"]
+];
+function pushSupport(){
+  var ios=/iPad|iPhone|iPod/.test(navigator.userAgent)||(navigator.platform==="MacIntel"&&navigator.maxTouchPoints>1);
+  var standalone=matchMedia("(display-mode: standalone)").matches||navigator.standalone===true;
+  if(!("serviceWorker" in navigator)||!("PushManager" in window)||!("Notification" in window))return ios&&!standalone?"homescreen":"no";
+  return "ok";
+}
+function swReg(){return navigator.serviceWorker.register("/sw.js").then(function(){return navigator.serviceWorker.ready;});}
+function currentSub(){
+  if(pushSupport()!=="ok")return Promise.resolve(null);
+  return navigator.serviceWorker.getRegistration("/").then(function(r){return r?r.pushManager.getSubscription():null;},function(){return null;});
+}
+function loadPush(){
+  push.asked=true;
+  currentSub().then(function(sub){
+    push.sub=sub;
+    return api("GET","push"+(sub?"?endpoint="+encodeURIComponent(sub.endpoint):"")).then(function(r){push.info=r;softRender();});
+  }).catch(function(){push.asked=false;});
+}
+/* Once a session: a device that already said yes re-sends its subscription,
+   so the server's copy stays current (browsers rotate them). */
+var pushSynced=false;
+function pushSync(){
+  if(pushSynced||!state.me||pushSupport()!=="ok")return;
+  pushSynced=true;
+  swReg().then(function(reg){
+    if(Notification.permission!=="granted")return;
+    return reg.pushManager.getSubscription().then(function(sub){if(sub)return api("POST","push",{action:"subscribe",sub:sub.toJSON()});});
+  }).catch(function(){});
+}
+function b64urlBytes(s){var b=atob((s+"===".slice((s.length+3)%4)).replace(/-/g,"+").replace(/_/g,"/"));var a=new Uint8Array(b.length);for(var i=0;i<b.length;i++)a[i]=b.charCodeAt(i);return a;}
+function pushOn(){
+  push.busy=true;push.msg="";softRender();
+  Notification.requestPermission().then(function(p){
+    if(p!=="granted")throw "denied";
+    return swReg();
+  }).then(function(reg){
+    return reg.pushManager.getSubscription().then(function(s){return s||reg.pushManager.subscribe({userVisibleOnly:true,applicationServerKey:b64urlBytes(push.info.key)});});
+  }).then(function(sub){
+    push.sub=sub;
+    return api("POST","push",{action:"subscribe",sub:sub.toJSON()});
+  }).then(function(r){
+    Object.assign(push.info,r);push.info.here=true;
+    return api("POST","push",{action:"test"});
+  }).catch(function(e){
+    push.msg=e==="denied"?"Notifications are blocked for kyme. Allow them in your browser or phone settings, then try again.":"Couldn't turn notifications on. Try again.";
+  }).then(function(){push.busy=false;softRender();});
+}
+function pushOff(){
+  push.busy=true;softRender();
+  var ep=push.sub&&push.sub.endpoint;
+  (push.sub?push.sub.unsubscribe():Promise.resolve()).catch(function(){}).then(function(){
+    return ep?api("POST","push",{action:"unsubscribe",endpoint:ep}):null;
+  }).then(function(r){if(r)Object.assign(push.info,r);push.info.here=false;push.sub=null;},function(){})
+    .then(function(){push.busy=false;softRender();});
+}
+function pushChoose(patch){
+  Object.keys(patch).forEach(function(k){if(k==="kinds")Object.assign(push.info.kinds,patch.kinds);else push.info[k]=patch[k];});
+  api("POST","push",Object.assign({action:"settings"},patch)).then(function(r){Object.assign(push.info,r);},function(){toast("Couldn't save that. Check your connection.");loadPush();});
+}
+function notifyCard(){
+  if(!push.info){if(!push.asked)loadPush();return null;}
+  if(!push.info.key)return null;
+  var c=el("div","card");
+  c.appendChild(el("h3",null,"Notifications"));
+  var sup=pushSupport();
+  if(sup==="homescreen"){
+    c.appendChild(el("div","note","On iPhone, notifications work from the home screen app: tap Share, then Add to Home Screen, and open kyme from there."));
+    return c;
+  }
+  if(sup==="no"){c.appendChild(el("div","note","This browser can't show notifications."));return c;}
+  var here=!!push.info.here&&Notification.permission==="granted";
+  var others=push.info.devices-(here?1:0);
+  c.appendChild(el("div","note",here?"On for this device"+(others>0?" and "+others+" other"+(others===1?"":"s"):"")+".":"Off on this device"+(others>0?" (on for "+others+" other"+(others===1?"":"s")+")":"")+"."));
+  var row=el("div","nt-actions");
+  var b=el("button","ghost"+(here?"":" on"),push.busy?"…":here?"Turn off on this device":"Turn on for this device");
+  b.disabled=push.busy;b.onclick=here?pushOff:pushOn;
+  row.appendChild(b);
+  if(here){var t=el("button","ghost","Send a test");t.onclick=function(){api("POST","push",{action:"test"}).then(function(r){toast(r.sent?"Sent":"Couldn't reach this device");},function(){toast("Couldn't send");});};row.appendChild(t);}
+  c.appendChild(row);
+  if(push.msg)c.appendChild(el("div","form-err",push.msg));
+  var list=el("div","nt-kinds");
+  PUSH_KINDS.forEach(function(k){
+    var li=el("label","nt-kind");
+    var cb=document.createElement("input");cb.type="checkbox";cb.checked=!!push.info.kinds[k[0]];
+    cb.onchange=function(){var o={};o[k[0]]=cb.checked;pushChoose({kinds:o});softRender();};
+    li.appendChild(cb);
+    var tx=el("span","nt-text");tx.appendChild(el("span","nt-name",k[1]));
+    var sub=el("span","nt-sub",k[2]);
+    tx.appendChild(sub);
+    li.appendChild(tx);
+    if(k[3]){
+      var tm=document.createElement("input");tm.type="time";tm.className="nt-time";tm.value=push.info[k[3]];tm.disabled=!cb.checked;
+      tm.onchange=function(){if(/^\d\d:\d\d$/.test(tm.value)){var o={};o[k[3]]=tm.value;pushChoose(o);}};
+      tm.onclick=function(e){e.preventDefault();};
+      var tw=el("span","nt-tw");tw.appendChild(tm);
+      tw.onclick=function(e){e.preventDefault();e.stopPropagation();if(!tm.disabled){tm.focus();if(tm.showPicker)try{tm.showPicker();}catch(x){}}};
+      li.appendChild(tw);
+    }
+    list.appendChild(li);
+  });
+  c.appendChild(list);
+  c.appendChild(el("div","note nt-foot","Pokes, requests and friend alerts only arrive during your day hours."));
+  return c;
+}
+
+/* Poke the friend you're looking at. */
+function pokeButton(name){
+  var b=el("button","ghost poke","Poke");
+  b.title="Send "+name+" a nudge";
+  b.onclick=function(ev){
+    ev.stopPropagation();b.disabled=true;
+    api("POST","poke",{username:name}).then(function(r){
+      toast(r.sent?"Poked "+name:r.quiet?name+"'s day is over. Try tomorrow.":name+" hasn't turned on notifications");
+    },function(e){toast(e==="too_soon"?"You poked "+name+" recently":"Couldn't poke "+name);}).then(function(){b.disabled=false;});
+  };
+  return b;
+}
+
+/* Opened from a notification: "/?view=score&who=pal". */
+function openFromLink(href){
+  var u;try{u=new URL(href,location.href);}catch(e){return;}
+  var v=u.searchParams.get("view"),who=u.searchParams.get("who");
+  if(!state.me)return;
+  if(who&&who!==state.me&&account&&(account.friends||[]).indexOf(who)>=0){
+    if(state.friend!==who)pickFriend(who);
+    state.scoreWho="them";state.scoreDate=todayISO();
+  }
+  if(v)goSection(v);else render();
 }
 
 /* How to hook kyme up to Claude. The connector's address comes from the
@@ -3120,7 +3288,10 @@ function scorePane(p){
     nm.appendChild(el("span","chip","you"));
   }else{nm.style.minWidth="0";nm.appendChild(friendSwitcher());}
   head.appendChild(nm);
-  head.appendChild(scoreLine(dayTally(date,p.k)));
+  if(!mine&&date===todayISO()){
+    var rt=el("div","pane-right");rt.appendChild(pokeButton(p.k));rt.appendChild(scoreLine(dayTally(date,p.k)));
+    head.appendChild(rt);
+  }else head.appendChild(scoreLine(dayTally(date,p.k)));
   pane.appendChild(head);
 
   var body=el("div","pane-body");
